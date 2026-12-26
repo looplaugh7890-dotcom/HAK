@@ -42,10 +42,10 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   | Key | Required | Value |
   | --- | --- | --- |
   | `MONGODB_URI` | yes | MongoDB Atlas connection string, e.g. `mongodb+srv://user:pass@cluster.mongodb.net/chessverse?retryWrites=true&w=majority` |
-  | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`) |
+  | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`); the Render socket host must use the **same** value |
   | `AUTH_URL` | yes | public site URL, e.g. `https://hak.example.com` |
   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | optional | Google OAuth credentials; redirect URI `https://<your-domain>/api/auth/callback/google` |
-  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://` URL of a separately hosted Socket.IO server |
+  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<render-service>.onrender.com` — public URL of the separately hosted Socket.IO server |
 
   `NEXT_PUBLIC_SOCKET_URL` is inlined at build time — change it, then
   redeploy.
@@ -54,14 +54,75 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   and only allow one process/port per site, so `server/socket.ts` (Socket.IO)
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
-  dashboard, settings and replay. For full live multiplayer, use a Hostinger
-  VPS (or another host that permits inbound WebSockets) and run both the web
-  app and the socket server there with a shared domain. Pointing the web app
-  at a socket server on a different domain is not a complete workaround:
-  browsers do not send the web app's session/owner cookies to another domain,
-  and signed-in/guest-host socket authentication depends on those cookies.
-  Without a reachable socket server the room UI honestly reports that live
-  play is unavailable.
+  dashboard, settings and replay. For full live multiplayer, host only the
+  Socket.IO server on a free Render Web Service (guide below) and point
+  `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain auth works through
+  short-lived signed socket tickets (D16), so Hostinger cookies never need to
+  reach Render. Without a reachable socket server the room UI honestly reports
+  that live play is unavailable.
+
+## Live multiplayer: Hostinger web + Render Free socket
+
+This is the no-cost split: the Next.js app stays on Hostinger Web Apps and
+only `server/socket.ts` runs on Render's free Web Service. The browser asks
+Hostinger's own `/api/multiplayer/[roomId]/socket-ticket` for a 5-minute
+signed ticket, then presents it to the Render socket, so cookies never cross
+domains.
+
+### 1. Render — free Web Service (socket server only)
+
+1. Sign in at <https://dashboard.render.com> → **New +** → **Web Service**.
+2. Connect the GitHub repo `looplaugh7890-dotcom/HAK`.
+3. Settings:
+   - **Name:** e.g. `hak-socket`
+   - **Branch:** `main`
+   - **Root Directory:** leave blank (repo root)
+   - **Runtime:** Node
+   - **Build Command:** `npm ci`
+   - **Start Command:** `npm run socket:start`
+   - **Instance Type:** Free
+4. Add environment variables (Advanced → Environment Variables):
+
+   | Key | Value |
+   | --- | --- |
+   | `MONGODB_URI` | the **same** Atlas URI as Hostinger |
+   | `AUTH_SECRET` | the **same** value as Hostinger |
+   | `AUTH_URL` | your Hostinger public URL, e.g. `https://hak.example.com` (no trailing slash) |
+
+   Do **not** set `SOCKET_PORT`, `NEXT_PUBLIC_SOCKET_URL` or `PORT` on
+   Render — Render injects `PORT`, and the server already binds `0.0.0.0`.
+5. Deploy. When the log shows `[socket] HAK realtime server listening`, open
+   `https://<your-service>.onrender.com/healthz` — it must return
+   `{"ok":true,"service":"hak-socket"}`.
+
+Render Free sleeps the service after 15 minutes without traffic; the first
+connection after a sleep can take about a minute to wake while the room UI
+reconnects with a fresh ticket. Active WebSockets and HTTP traffic keep it
+awake. Free tier includes 750 instance hours per workspace per month.
+
+### 2. Hostinger — point the web app at the socket host
+
+1. Hostinger Web Apps → your app → **Environment variables** → add or update
+   `NEXT_PUBLIC_SOCKET_URL=https://<your-service>.onrender.com`.
+2. Confirm `AUTH_URL` is the exact public Hostinger URL, and that
+   `AUTH_SECRET` and `MONGODB_URI` match Render exactly.
+3. **Redeploy** (required because `NEXT_PUBLIC_SOCKET_URL` is inlined at
+   build time).
+
+### 3. Test a real game
+
+1. On `https://hak.example.com/multiplayer`, create a room (as a signed-in
+   user or as a guest).
+2. Open the invite link in another browser or incognito window, enter a
+   display name and join as Black.
+3. Both sockets should sit on Render (ticket auth) and moves should sync both
+   ways. The socket server keeps enforcing room membership; tickets prove
+   identity only.
+
+If the first move after a Render sleep stalls, wait ~1 minute for the socket
+to wake and reconnect; the ticket is fetched again automatically on every
+connect/reconnect. A mismatch in `AUTH_SECRET` (tickets rejected) or `AUTH_URL`
+(CORS origin mismatch) is the usual cause of a refused handshake.
 
 Without `MONGODB_URI` everything except database-backed pages works; the
 dashboard shows an explicit "database not configured" state. Without
@@ -73,14 +134,15 @@ unavailable instead of pretending to connect.
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Next.js dev server (Turbopack) |
-| `npm run socket` | Standalone Socket.IO realtime server (multiplayer; needs `.env.local`) |
+| `npm run socket` | Standalone Socket.IO realtime server locally (multiplayer; needs `.env.local`) |
+| `npm run socket:start` | Start the Socket.IO server from injected env vars only — used by Render (`PORT`, `MONGODB_URI`, `AUTH_SECRET`, `AUTH_URL`) |
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint (Next 16 removed `next lint`) |
 | `npm run engine` | Copy the Stockfish WASM engine into `public/engine/` and write its manifest (also runs on `postinstall` / `predev` / `prebuild`) |
 | `node scripts/generate-sounds.mjs` | Regenerate the WAV assets in `public/sounds/` |
 | `node scripts/api-smoke.mjs` | API smoke test for import/dedupe/pagination/ownership/delete — needs the dev server running and `MONGODB_URI` set; it deletes everything it creates |
-| `npm run socket-smoke` | Realtime protocol smoke test (37 checks: guest/signed-in auth, seating, moves, rollback, clocks, resignation, reconnect, cleanup) — needs the socket server running and `.env.local`; it deletes every room it creates |
+| `npm run socket-smoke` | Realtime protocol smoke test (42 checks: guest/signed-in auth, signed socket tickets, seating, moves, rollback, clocks, resignation, reconnect, cleanup) — needs the socket server running and `.env.local`; it deletes every room it creates |
 
 ## Layout
 
@@ -110,6 +172,7 @@ src/
     api/games.ts       library queries: import, list, read, delete
     api/analysis.ts    analysis queries + server-side validation (D11)
     api/multiplayer.ts room create/list/get + invite-token hashing (D12)
+    multiplayer/socketTicket.ts signed cross-domain socket tickets (D16)
     validation/        Zod schemas for the games/analysis/multiplayer APIs
     engine/            UCI parsing, Web Worker client, run loop, manifest
     analysis/rows.ts   deriveAnalysis — the single move classifier (D11)
@@ -171,9 +234,13 @@ Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
 
 ## Deployment (Phase 6)
 
-- Web: Vercel.
-- Realtime: separate Socket.IO server (Railway or any Node host). Note:
-  session cookies are `SameSite=Lax`, so the two hosts must be made
-  same-site (or the cookie strategy changed) before they can share a
-  session — tracked as a Phase 6 gap in `docs/ROADMAP.md`.
-- Secrets live in environment variables only (`.env.example`).
+- **Web:** Hostinger Web Apps (`npm run build` = `next build --webpack`; see
+  the Hostinger settings above).
+- **Realtime:** the standalone Socket.IO server (`server/socket.ts`) on a free
+  Render Web Service (`npm run socket:start`, see the Render steps above), or
+  any Node host that permits inbound WebSockets and injects `PORT`.
+- Both hosts share `MONGODB_URI` and `AUTH_SECRET`; `AUTH_URL` is the public
+  web URL. Signed socket tickets (D16) carry identity from the web app to the
+  socket host, so cross-domain cookies are not required.
+- Secrets live in environment variables only (`.env.example`); never upload
+  `.env.local`.

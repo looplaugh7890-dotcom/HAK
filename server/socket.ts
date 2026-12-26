@@ -12,10 +12,12 @@
  *   replaying the stored SANs through chess.js (`loadFromDoc`); a client
  *   move is only a request (`seq`, `from`, `to`, `promotion`), and chess.js
  *   decides legality.
- * - **Handshake authorization** — a signed-in player proves identity with
- *   the Auth.js JWT cookie (decoded with `next-auth/jwt`, salt = cookie
- *   name); a guest proves it with the raw invite token (only its SHA-256
- *   exists server-side). Everyone else is refused before joining the room.
+ * - **Handshake authorization** — a signed-in player or guest host proves
+ *   identity with a short-lived signed socket ticket issued by the web app
+ *   (works across domains, e.g. Hostinger web + Render socket), or with the
+ *   Auth.js JWT / anonymous owner cookie when the two share a domain; a guest
+ *   proves it with the raw invite token (only its SHA-256 exists server-side).
+ *   Everyone else is refused before joining the room.
  * - **Persist before broadcast** — clients only ever see state that is
  *   already durable, so a crash cannot roll a player back.
  * - **Per-room promise queue** — all mutations of one room run serially,
@@ -35,6 +37,7 @@ import {
   guestIdFromToken,
   hashInviteToken,
 } from "@/lib/api/multiplayer";
+import { verifySocketTicket } from "@/lib/multiplayer/socketTicket";
 import {
   applyMove,
   finishByResignation,
@@ -59,8 +62,11 @@ import {
 // Managed hosts (Railway/Render/Fly) inject PORT; local dev uses SOCKET_PORT.
 const PORT = Number(process.env.PORT ?? process.env.SOCKET_PORT ?? 3001);
 const AUTH_SECRET = process.env.AUTH_SECRET;
-/** Browser origin allowed to connect (the Next.js deployment). */
-const ORIGIN = process.env.AUTH_URL ?? "http://localhost:3000";
+/** Browser origin allowed to connect (the public web deployment). */
+const ORIGIN = (process.env.AUTH_URL ?? "http://localhost:3000").replace(
+  /\/+$/,
+  "",
+);
 /** Empty-room grace period before an unfinished game is evicted from RAM. */
 const EVICT_AFTER_MS = 5 * 60_000;
 const SWEEP_INTERVAL_MS = 250;
@@ -180,24 +186,44 @@ function readSessionCookie(header: string | undefined): {
 }
 
 /**
- * Resolve the connecting identity: the Auth.js JWT cookie when the browser
- * is signed in (so a host can connect), the anonymous owner cookie for a
- * guest who created the room before signing in, otherwise the raw invite
- * token (so an anonymous guest can join). Returns null when none of them
- * proves anything.
+ * Resolve the connecting identity, in order of preference:
+ *
+ * 1. A signed socket ticket from the web app (cross-domain deployments such
+ *    as Hostinger + Render, where the web app's cookies are never sent here).
+ * 2. The Auth.js JWT cookie (same-domain deployments).
+ * 3. The anonymous owner cookie for a guest who created the room before
+ *    signing in (same-domain deployments).
+ * 4. The raw invite token, which alone authorizes the guest seat.
+ *
+ * Returns null when none of them proves anything.
  */
 async function identify(
   socket: Socket,
+  roomId: string,
 ): Promise<{ userId: string | null; userName: string | null; inviteToken: string | null } | null> {
   const auth = socket.handshake.auth as Record<string, unknown>;
   const rawToken = typeof auth.inviteToken === "string" ? auth.inviteToken : null;
   const inviteToken =
     rawToken && /^[0-9a-f]{64}$/i.test(rawToken) ? rawToken.toLowerCase() : null;
 
-  const cookieHeader = socket.handshake.headers.cookie;
-  const cookie = readSessionCookie(cookieHeader);
   let userId: string | null = null;
   let userName: string | null = null;
+
+  const ticket = typeof auth.ticket === "string" ? auth.ticket : null;
+  if (ticket && AUTH_SECRET) {
+    const proven = await verifySocketTicket({
+      token: ticket,
+      secret: AUTH_SECRET,
+      roomId,
+    });
+    if (proven) {
+      userId = proven.userId;
+      userName = proven.userName;
+    }
+  }
+
+  const cookieHeader = socket.handshake.headers.cookie;
+  const cookie = userId ? null : readSessionCookie(cookieHeader);
   if (cookie && AUTH_SECRET) {
     try {
       const payload = await decode({
@@ -452,20 +478,33 @@ function handleJoin(
 async function main(): Promise<void> {
   if (!isDatabaseConfigured()) {
     console.error(
-      "[socket] MONGODB_URI is not set — the realtime server cannot start. Add it to .env.local.",
+      "[socket] MONGODB_URI is not set — the realtime server cannot start. Set it in the environment (or .env.local locally).",
     );
     process.exit(1);
   }
   if (!AUTH_SECRET) {
     console.error(
-      "[socket] AUTH_SECRET is not set — signed-in hosts cannot be verified. Add it to .env.local.",
+      "[socket] AUTH_SECRET is not set — socket tickets and sessions cannot be verified. Set it in the environment (or .env.local locally).",
     );
     process.exit(1);
   }
 
   await connectDB();
 
-  const httpServer = createServer();
+  // A tiny health endpoint for hosts (Render) that probe HTTP on the service
+  // port; Socket.IO intercepts `/socket.io/` before this handler.
+  const httpServer = createServer((req, res) => {
+    if (req.method === "GET" && (req.url === "/" || req.url === "/healthz")) {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify({ ok: true, service: "hak-socket" }));
+      return;
+    }
+    res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ error: "Not found" }));
+  });
   const io = new Server(httpServer, {
     cors: { origin: ORIGIN, credentials: true },
   });
@@ -579,7 +618,7 @@ async function main(): Promise<void> {
     void enqueue(roomId, async () => {
       let identity: Awaited<ReturnType<typeof identify>>;
       try {
-        identity = await identify(socket);
+        identity = await identify(socket, roomId);
       } catch (error) {
         console.error("[socket] identity check failed", error);
         identity = null;
@@ -737,9 +776,9 @@ async function main(): Promise<void> {
     }
   }, SWEEP_INTERVAL_MS);
 
-  httpServer.listen(PORT, () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(
-      `[socket] ChessVerse realtime server listening on :${PORT} (origin ${ORIGIN})`,
+      `[socket] HAK realtime server listening on :${PORT} (origin ${ORIGIN})`,
     );
   });
 }

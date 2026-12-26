@@ -103,16 +103,18 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       resync) and live evaluation opt-in per player (client-side Stockfish
       depth 12, same `scoreToWhite` conversion as `/analysis`)
 - [ ] Auth rate limiting — **todo** (documented gap below)
-- [ ] Cross-site cookie strategy for Vercel + Railway deployment — **todo**
-      (Phase 6; `SameSite=Lax` works same-site only)
+- [x] Cross-domain socket authentication (D16): short-lived signed socket
+      tickets from the web app let the web and Socket.IO server live on
+      different domains (Hostinger Web Apps web + Render free socket)
 
 ## Phase 6 — Polish · **todo**
 
 - [ ] Custom piece-set upload (ZIP) — labelled Phase 6 in Board Studio today
 - [ ] Tablet/mobile layout pass against the acceptance criteria
 - [ ] Accessibility pass: focus order, ARIA on the board, reduced motion
-- [ ] Deployment: Vercel (web) + Railway (Socket.IO), `.env.example` → real
-      secrets
+- [ ] Deployment: Hostinger Web Apps (web) + Render free Web Service
+      (Socket.IO), real env vars in both dashboards, `.env.example` kept as
+      the documented template
 
 ---
 
@@ -130,10 +132,13 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - **The invite link is shown once, at creation.** Only its SHA-256 is
   stored, so a room created in another browser cannot re-display its link —
   the lobby says so; there is no rotation endpoint either.
-- **Cross-site cookies**: session cookies are `SameSite=Lax`, which is
-  fine for same-site dev (web + socket on localhost) but not for the
-  Vercel + Railway split origin — Phase 6 must add the proper cookie/domain
-  strategy before multiplayer works across those hosts.
+- **Cross-site cookies**: session cookies are `SameSite=Lax`, so they are
+  only sent to the web app's own origin. Live multiplayer across hosts
+  (Hostinger web + Render socket) therefore uses short-lived signed socket
+  tickets fetched by the web app itself (D16) rather than cookies; tickets
+  expire after 5 minutes and are bound to one room, and the client fetches a
+  fresh one on every connect/reconnect. Both hosts must share `AUTH_SECRET`
+  and point `AUTH_URL` at the web origin for CORS.
 - Imported games belong to the signed-in account, or — before sign-in — to
   an anonymous per-browser owner cookie (D10). Clearing site data without
   signing in makes the library look empty; that is stated on `/import`.

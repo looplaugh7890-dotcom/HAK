@@ -520,3 +520,49 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   it can run on Railway/Render-style hosts unchanged. `AUTH_URL` must be the
   public web URL (used by Auth.js and the socket CORS origin); `AUTH_SECRET`
   and `MONGODB_URI` must match between the web app and socket server.
+  D16 removes the cross-domain cookie blocker described above.
+
+## D16 — Cross-domain socket tickets and Render free socket hosting
+
+- **Split hosting.** Hostinger Web Apps hosts the Next.js web app and blocks
+  inbound WebSockets, so only `server/socket.ts` runs on a free Render Web
+  Service. The web app points at it with
+  `NEXT_PUBLIC_SOCKET_URL=https://<service>.onrender.com` (inlined at build
+  time; changing it requires a Hostinger redeploy).
+- **Short-lived signed socket tickets.** `src/lib/multiplayer/socketTicket.ts`
+  encrypts a JWE with `next-auth/jwt` (`encode`/`decode`) using `AUTH_SECRET`,
+  a socket-only HKDF salt (`hak.socket-ticket`), a 300-second TTL and a
+  payload `{ sub, name, roomId, purpose: "socket" }`. Tickets are minted by
+  `POST /api/multiplayer/[roomId]/socket-ticket` (same origin as the web
+  app, so Auth.js session or anonymous owner cookies are read there),
+  returned with `Cache-Control: no-store`, and refuse malformed room ids
+  (400), missing identity (401) and a missing `AUTH_SECRET` (503). Tickets
+  prove identity only; the socket server still authorizes room membership.
+- **Client handshake.** `src/lib/multiplayer/client.ts` fetches a fresh
+  ticket in Socket.IO's dynamic `auth` callback before every connect and
+  reconnect attempt (so tickets never need to outlive a sleep/restart), sends
+  `{ roomId, ticket?, inviteToken? }`, and keeps `withCredentials: true` for
+  same-domain deployments. Invite-link guests fall back to the raw invite
+  token, which already authorizes their handshake.
+- **Server identification order.** `identify()` in `server/socket.ts` checks
+  the signed ticket, then the Auth.js JWT cookie, then the anonymous owner
+  cookie, then the raw invite token. Tickets are verified against the room id
+  in the handshake, so a ticket for another room or a tampered/expired ticket
+  is refused.
+- **Deployable start and health.** `npm run socket:start` =
+  `node --import tsx server/socket.ts` reads only environment variables
+  (`tsx` moved to `dependencies`); local `npm run socket` still loads
+  `.env.local`. The HTTP server listens on `0.0.0.0` and Render's injected
+  `PORT`, answers `GET /` and `GET /healthz` with
+  `{"ok":true,"service":"hak-socket"}` (outside `/socket.io/`), and allows
+  the `AUTH_URL` origin after stripping any trailing slash. Render needs
+  `MONGODB_URI`, `AUTH_SECRET` (same as Hostinger) and `AUTH_URL` (the
+  public Hostinger URL, no trailing slash).
+- **Render Free limits.** 512 MB / 0.1 CPU, WebSockets permitted, spins down
+  after 15 minutes without HTTP/WS traffic, ~1 minute cold start, 750
+  instance hours per workspace per month. Active rooms keep it awake; if it
+  slept, the first connection reconnects with a fresh ticket.
+- **Tests.** 5 ticket unit tests (`tests/socket-ticket.test.ts`; `npm test` =
+  52 passing) and 4 ticket checks in `scripts/socket-smoke.mjs` (42 live
+  checks), including a cookie-free host connection using the API-issued
+  ticket — the exact Hostinger + Render path.

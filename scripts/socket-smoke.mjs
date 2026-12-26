@@ -11,15 +11,17 @@
  * are created over REST, and every move, rejection and lifecycle event
  * flows through the live protocol.
  *
- * Coverage (35 checks):
+ * Coverage (42 checks):
  *   - REST: create/list/read authorization, invite-token preview, foreign
  *     token refusal, and the guarantee that wire payloads carry no account
  *     ids or invitation-token hashes.
  *   - Handshake: refusal on a malformed room id, missing identity, unknown
- *     room and a stranger's session; host seated White; link holder
- *     arriving as spectator; `game:join` re-seating the guest as Black with
- *     a fresh `game:you` (without it the client keeps rendering
- *     "Watching"), delivered only to the joining socket.
+ *     room and a stranger's session; signed socket tickets from the web API
+ *     (cookie-free cross-domain auth) for both a signed-in host and a guest
+ *     host, refused when tampered or presented for another room; host seated
+ *     White; link holder arriving as spectator; `game:join` re-seating the
+ *     guest as Black with a fresh `game:you` (without it the client keeps
+ *     rendering "Watching"), delivered only to the joining socket.
  *   - Moves: legality, turn order, stale sequences, spectator refusal, the
  *     durable-before-broadcast write, and that every rejection carries the
  *     authoritative rollback state.
@@ -118,9 +120,13 @@ function wait(socket, event, pred, ms = 5000, from = 0) {
 }
 
 const sockets = [];
-function openSocket(label, { roomId, inviteToken, cookie }) {
+function openSocket(label, { roomId, inviteToken, cookie, ticket }) {
   const socket = io(SOCKET_URL, {
-    auth: { roomId, ...(inviteToken ? { inviteToken } : {}) },
+    auth: {
+      roomId,
+      ...(inviteToken ? { inviteToken } : {}),
+      ...(ticket ? { ticket } : {}),
+    },
     ...(cookie ? { extraHeaders: { Cookie: cookie } } : {}),
     transports: ["websocket"],
     reconnection: false,
@@ -309,6 +315,47 @@ try {
     "checked list + state payloads",
   );
 
+  // --- Socket tickets (cross-domain auth) -----------------------------------
+  const hostTicketRes = await api(
+    `/api/multiplayer/${roomA.roomId}/socket-ticket`,
+    { method: "POST", cookie: COOKIE },
+  );
+  const hostTicket = hostTicketRes.json?.ticket;
+  const noAuthTicket = await api(
+    `/api/multiplayer/${roomA.roomId}/socket-ticket`,
+    { method: "POST" },
+  );
+  const badRoomTicket = await api("/api/multiplayer/not-a-uuid/socket-ticket", {
+    method: "POST",
+    cookie: COOKIE,
+  });
+  check(
+    "ticket: a signed-in browser gets a ticket (200); no identity and malformed rooms are refused (401/400)",
+    hostTicketRes.status === 200 &&
+      typeof hostTicket === "string" &&
+      hostTicket.length > 0 &&
+      hostTicketRes.json?.expiresIn > 0 &&
+      noAuthTicket.status === 401 &&
+      badRoomTicket.status === 400,
+    `statuses ${hostTicketRes.status}/${noAuthTicket.status}/${badRoomTicket.status}`,
+  );
+
+  let guestTicket = null;
+  if (guestRoom?.roomId && guestOwnerCookie) {
+    const guestTicketRes = await api(
+      `/api/multiplayer/${guestRoom.roomId}/socket-ticket`,
+      { method: "POST", cookie: guestOwnerCookie },
+    );
+    guestTicket = guestTicketRes.json?.ticket ?? null;
+    check(
+      "ticket: a guest host's owner cookie gets a ticket (200)",
+      guestTicketRes.status === 200 &&
+        typeof guestTicket === "string" &&
+        guestTicket.length > 0,
+      `status ${guestTicketRes.status}`,
+    );
+  }
+
   // --- Flag room pre-seed --------------------------------------------------
   // Room C's clock is shortened *before* any socket loads the document, so
   // the timeout sweep flags White ~0.5s after the guest joins instead of
@@ -365,8 +412,55 @@ try {
     strangerErr.code,
   );
 
+  const wrongRoomTicket = openSocket("ticket-wrong-room", {
+    roomId: roomB.roomId,
+    ticket: hostTicket,
+  });
+  const wrongRoomErr = await wait(wrongRoomTicket, "game:error", () => true);
+  check(
+    "ticket: a ticket issued for another room is refused (Unauthorized)",
+    wrongRoomErr.code === "Unauthorized",
+    wrongRoomErr.code,
+  );
+
+  const tamperedTicket = openSocket("ticket-tampered", {
+    roomId: roomA.roomId,
+    ticket: typeof hostTicket === "string"
+      ? `${hostTicket.slice(0, -2)}${hostTicket.endsWith("aa") ? "bb" : "aa"}`
+      : "not-a-ticket",
+  });
+  const tamperedErr = await wait(tamperedTicket, "game:error", () => true);
+  check(
+    "ticket: a tampered ticket is refused (Unauthorized)",
+    tamperedErr.code === "Unauthorized",
+    tamperedErr.code,
+  );
+
+  if (guestRoom?.roomId && guestTicket) {
+    const guestHost = openSocket("guest-host-ticket", {
+      roomId: guestRoom.roomId,
+      ticket: guestTicket,
+    });
+    const guestHostYou = await wait(
+      guestHost,
+      "game:you",
+      (payload) => payload.color === "w" && payload.spectator === false,
+    );
+    check(
+      "ticket: the anonymous guest host's ticket seats them as White without cookies",
+      guestHostYou.color === "w" && guestHostYou.spectator === false,
+      `color ${guestHostYou.color}`,
+    );
+    guestHost.disconnect();
+  }
+
   // --- Room A: seating ------------------------------------------------------
-  const host = openSocket("host", { roomId: roomA.roomId, cookie: COOKIE });
+  // The host uses the API-issued ticket with NO cookie: this is the exact
+  // cross-domain path used by Hostinger web + Render socket.
+  const host = openSocket("host", {
+    roomId: roomA.roomId,
+    ticket: hostTicket,
+  });
   const hostYou = await wait(
     host,
     "game:you",
@@ -378,7 +472,7 @@ try {
     (payload) => payload.status === "waiting",
   );
   check(
-    "seating: the signed-in host arrives seated as White",
+    "seating: the signed-in host's ticket (no cookie) seats them as White",
     typeof hostYou.displayName === "string" &&
       hostYou.displayName.length > 0 &&
       hostSetup.players.black === null &&

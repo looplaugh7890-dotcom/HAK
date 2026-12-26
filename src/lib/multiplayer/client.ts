@@ -10,10 +10,15 @@ import type { PublicGameState } from "@/lib/multiplayer/gameState";
  * `NEXT_PUBLIC_SOCKET_URL` — if it is missing the UI says so honestly instead
  * of silently failing to connect.
  *
- * Identity travels with the handshake, never in the payload: a signed-in
- * host sends the Auth.js session cookie (`withCredentials`), a guest sends
- * the raw invite token from the link they opened. The server verifies both
- * before the socket joins a room.
+ * Identity travels with the handshake, never in the payload:
+ * - a signed-in browser or guest host first fetches a short-lived socket
+ *   ticket from the web app's same-origin API (`/api/multiplayer/[roomId]/
+ *   socket-ticket`), which can see its Auth.js session/owner cookie, and
+ *   sends that ticket on every connect attempt (so a cross-domain socket host
+ *   such as Render never needs those cookies);
+ * - a guest holding an invite link sends the raw invite token from the link
+ *   they opened (the token alone authorizes that seat).
+ * The server verifies the ticket or token before the socket joins a room.
  */
 
 export type ConnectionStatus =
@@ -41,6 +46,31 @@ export function socketUrl(): string | null {
   return url && url.length > 0 ? url : null;
 }
 
+/**
+ * Fetch a fresh socket ticket for this browser, if it has a session or
+ * anonymous owner cookie. Returns null for invite-only guests and on any
+ * failure — the handshake then carries only the invite token, if present.
+ */
+export async function fetchSocketTicket(roomId: string): Promise<string | null> {
+  try {
+    const response = await fetch(
+      `/api/multiplayer/${encodeURIComponent(roomId)}/socket-ticket`,
+      {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+      },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as { ticket?: unknown };
+    return typeof data.ticket === "string" && data.ticket.length > 0
+      ? data.ticket
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Open (or reopen) the socket for one room. Does not connect automatically. */
 export function createRoomSocket(
   roomId: string,
@@ -49,14 +79,25 @@ export function createRoomSocket(
   const url = socketUrl();
   if (!url) {
     throw new Error(
-      "NEXT_PUBLIC_SOCKET_URL is not set, so live play is unavailable. Add it to .env.local.",
+      "NEXT_PUBLIC_SOCKET_URL is not set, so live play is unavailable. Set it in your deployment environment (or .env.local for local dev).",
     );
   }
   return io(url, {
     autoConnect: false,
-    // The host's session cookie rides along on the cross-origin handshake.
+    // Same-origin deployments can still send cookies; cross-domain ticket and
+    // invite-token auth work without them.
     withCredentials: true,
-    auth: { roomId, ...(inviteToken ? { inviteToken } : {}) },
+    // Runs before every connect/reconnect attempt, so an expired ticket is
+    // replaced automatically after a sleep, restart or network drop.
+    auth: (cb) => {
+      void fetchSocketTicket(roomId).then((ticket) => {
+        cb({
+          roomId,
+          ...(inviteToken ? { inviteToken } : {}),
+          ...(ticket ? { ticket } : {}),
+        });
+      });
+    },
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 400,
