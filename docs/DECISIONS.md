@@ -1,0 +1,501 @@
+# Architectural decisions
+
+Short ADR-style records for ChessVerse. Each entry states the decision, the
+alternatives considered, and the reason. Anything that is *not yet done* is
+marked as such — this file never describes planned work as if it shipped.
+
+---
+
+## D1 — Package selection and licensing
+
+| Package | Version | License | Status |
+| --- | --- | --- | --- |
+| `chess.js` | 1.4.0 | BSD-2-Clause | used for every rule: legality, check/checkmate/stalemate/draw, SAN, FEN, PGN |
+| `react-chessboard` | 5.12.4 | MIT | used for rendering and input only; it never decides whether a move is legal |
+| `chessground` | — | GPL-3.0 | **rejected** — copyleft would have contaminated the app's own licence |
+| `stockfish` (npm) | 19.0.2 | GPL-3.0 | **accepted under conditions, see D2/D11** — installed; files copied to `public/engine/` by `npm run engine` |
+| `cn` | 0.5.2 | MIT | official shadcn utility |
+| `zustand`, `zod`, `mongoose`, `framer-motion`, `lucide-react` | — | MIT / Apache-2.0 | permissive |
+
+Licence versions were read from the registry (`npm view <pkg> license`) rather
+than assumed.
+
+### Why `react-chessboard`
+
+- MIT licensed, so it can be bundled with the app's own MIT code without
+  attribution obligations beyond the licence text.
+- It is a *view*: it takes a FEN, renders squares and pieces, and reports
+  drops/clicks. All legality is supplied by `chess.js` through the game store,
+  so there is exactly one rules engine in the product.
+- It supports custom piece renderers (needed for the original artwork, D3),
+  square styles, arrows and board orientation.
+
+### Why not `chessground`
+
+`chessground` is GPL-3.0. Linking it into the application would make the
+combined work a derived work under GPL, which is incompatible with the
+permissive licensing requirement of this project.
+
+---
+
+## D2 — Stockfish (GPL-3.0) is used as a separate, unmodified work
+
+Stockfish is the strongest permissively-usable engine available, but it is
+GPL-3.0. The decision:
+
+1. Stockfish is loaded **unmodified** into a Web Worker from the official
+   `stockfish` npm build (or an official prebuilt WASM binary).
+2. The application talks to it **only through the UCI protocol** over
+   `postMessage` — the standard "separate process" boundary. No Stockfish
+   source is compiled into, imported by, or linked with application code.
+3. The application's own code remains MIT. Under the ordinary reading of the
+   GPL's aggregation clauses, an unmodified program invoked as a separate
+   work over a documented IPC protocol is not a derivative of that program.
+4. **Obligation:** the app must ship, or point users to, the Corresponding
+   Source of Stockfish (the `stockfish` npm package and its upstream
+   repository `https://github.com/official-stockfish/stockfish`). This is
+   satisfied (Phase 4, D11) by shipping `public/engine/Copying.txt` (the
+   GPL-3.0 text) and `public/engine/SOURCE.md` (the Corresponding Source
+   pointer) as static files served by the app, and linking both from the
+   in-app analysis panel and from `README.md`.
+5. Nothing in the app may *pretend* to be Stockfish: evaluation numbers,
+   depth and best moves come from real UCI output or are not shown at all.
+
+**Implemented in Phase 4** — see D11 for how the engine is delivered and
+validated.
+
+---
+
+## D3 — Original piece artwork
+
+The default piece artwork shipped with `react-chessboard` derives from the
+Cburnett set (CC BY-SA 3.0 / GFDL). To avoid carrying share-alike and
+documented-licence obligations, ChessVerse ships **its own SVG piece
+geometry**, authored in `src/components/chess/pieces/geometry.tsx`.
+
+Consequences:
+
+- No third-party artwork licence applies to the pieces.
+- The six piece sets (Classic, Staunton, Neo, Alpha, Modern, Minimal) are
+  **stroke/fill/palette treatments of one shared silhouette**, not six
+  independently drawn sets. This is stated plainly in `piece-sets.ts` rather
+  than implying six original geometries.
+- Users can still select a different set per their own preference; custom
+  uploaded piece sets are Phase 6 and are labelled as such in Board Studio.
+
+---
+
+## D4 — Next.js 16 constraints honoured
+
+Read from the bundled docs in `node_modules/next/dist/docs/` before coding:
+
+- `params`, `searchParams` and `cookies()` are async and must be awaited.
+- `middleware.ts` is replaced by `proxy.ts` (not needed yet — no middleware
+  is registered).
+- Turbopack is the default bundler; `@tailwindcss/turbopack` is used.
+- `next lint` is removed — linting runs through `eslint` (`npm run lint`).
+- `react-hooks/set-state-in-effect` is an error: state derived from props or
+  stores must not be copied into `useState` inside an effect.
+
+### `cacheComponents` was deliberately not enabled
+
+The dashboard reads request-time data from MongoDB (counts, latest games).
+`cacheComponents` would require those reads to be moved behind an explicit
+cache boundary or `use cache` directive for every route. With the current
+data shapes (per-user, uncacheable) this would add machinery without benefit,
+so the flag was removed from `next.config.ts`.
+
+`serverExternalPackages: ["mongoose"]` **is** set: mongoose must be loaded
+once in the server runtime and not bundled per route.
+
+---
+
+## D5 — Chess state is derived, not stored
+
+The game store keeps `startFen` plus an ordered list of plies (`PlyRecord`),
+and **rebuilds a `chess.js` instance from the FEN of the ply being examined**
+for every operation (`chessAt()`).
+
+Why not hold a live `Chess` object in the store:
+
+- Zustand state must be serialisable (devtools, persistence, later
+  server/client transfer). A `chess.js` instance is not.
+- A mutable instance kept in a module would go stale across hot reloads and
+  across the rehydration boundary.
+
+Selectors that return objects are **memoised** (`selectLastMove` per ply
+record, `selectStatus` per `startFen#viewPly` key). Returning a fresh object
+from a selector makes `useSyncExternalStore` compare by reference and re-render
+forever — this caused a real "Maximum update depth exceeded" bug that was
+fixed by memoising the selectors (and additionally guarding with `useShallow`
+at the call site).
+
+---
+
+## D6 — Board theme applied imperatively
+
+`useBoardTheme` writes the theme's CSS custom properties onto the board
+container inside `useEffect`, instead of passing an inline `style` object.
+
+Reason: the settings store rehydrates from `localStorage` after mount. An
+inline style derived from it would differ between server render and the
+client's first render, producing a hydration mismatch. The default theme in
+`globals.css` covers both, and the effect upgrades it on the client.
+
+---
+
+## D7 — Sounds are synthesised in-repo
+
+`scripts/generate-sounds.mjs` writes the ten WAV files in `public/sounds/`
+deterministically (headers verified, each under 40 KB). No third-party audio
+sample is used, so no sample licence or attribution applies. The script is
+committed so the assets can be regenerated and audited.
+
+---
+
+## D8 — Authentication is deferred, not faked
+
+> **Superseded in part by D12:** Auth.js email/password + optional Google
+> shipped in Phase 5. This entry records the pre-Phase-5 stance, which is
+> still the rule for anything not yet built.
+
+Sign-in (Google + email/password with Argon2id) is Phase 5. Until then the
+profile menu shows **"Sign in — coming soon"** and does nothing. There is no
+mock session, no fake user, and no placeholder profile. Likewise:
+
+- `/analysis` renders a `PhaseNotice` stating which phase will implement it.
+- `/import` and `/games` were Phase notices until Phase 3; they now work
+  against MongoDB and degrade to an explicit "database not configured" card
+  when `MONGODB_URI` is absent (see D10 for who owns those games).
+- Board Studio marks custom piece-set upload as Phase 6.
+- Dashboard numbers come from real MongoDB counts when `MONGODB_URI` is
+  configured, and otherwise show an explicit "database not configured"
+  state — never zeros dressed up as data.
+
+---
+
+## D9 — Database
+
+MongoDB Atlas + Mongoose 9 + Zod. Six models with indexes declared in the
+schema (not built ad hoc at runtime):
+
+- `User` — auth providers, profile.
+- `Game` — ownership, date, PGN text, unique `contentHash` (dedupe imports).
+- `GameAnalysis` — unique `(gameId, userId)`, move-analysis subdocuments.
+- `MultiplayerGame` — hashed invitation token, clock state, live-eval
+  consent, ordered `moveSequence` (server-authoritative).
+- `BoardTheme` — custom themes.
+- `UserSettings` — per-user preferences.
+
+`src/lib/mongodb.ts` caches the connection across hot reloads and exposes
+`isDatabaseConfigured()` so pages can degrade honestly instead of throwing.
+
+**Positions are never trusted from the client.** Multiplayer moves are
+validated server-side against the stored game (Phase 5); the `moveSequence`
+field exists so the server, not the browser, is the source of truth.
+
+---
+
+## D10 — Anonymous ownership until accounts exist (Phase 3)
+
+Games must be owned by *someone* before Phase 5 delivers Auth.js, and the
+rules forbid storing games only in the browser. The decision:
+
+- The first request that needs an owner calls `ensureOwnerId()` (route
+  handlers only) which mints a random UUID and sets it as an **httpOnly,
+  SameSite=Lax, `/`-scoped cookie** named `chessverse_owner`. The value is
+  never readable from JavaScript, so page script cannot impersonate another
+  library by writing it.
+- Server components use `getOwnerId()`, which only *reads* the cookie — a
+  server render never sets headers implicitly, keeping pages cacheable and
+  the side effect in one place.
+- Every query in `src/lib/api/games.ts` takes `ownerId` as its first argument
+  and filters on it. There is no unowned read or write path, so two browsers
+  cannot see each other's libraries, and an id belonging to someone else
+  returns exactly the same "missing" as a non-existent id.
+- At Phase 5 the cookie is replaced by the Auth.js session id; `Game.ownerId`
+  keeps its type and meaning, so stored data migrates without a schema change.
+- The dashboard counts are owner-scoped (`countDocuments({ ownerId })`)
+  rather than `estimatedDocumentCount()` on the whole collection. This was
+  corrected after verification showed a shared Atlas database presenting
+  *another project's* seed users as ChessVerse's "Accounts". ChessVerse
+  writes no user records until sign-in ships, so the Accounts tile shows an
+  explicit "—" instead of a number that would be wrong either way.
+- Deleting a game also deletes that game's `GameAnalysis` rows (scoped to
+  the same owner): an analysis without its game is dead data no page can
+  honestly show, while a game without an analysis is simply re-analysable.
+
+Honest limitation, stated on `/import`: clearing site data (or another
+browser/device) means a different owner and an empty library. This is a
+deliberate temporary state, not a design for accounts.
+
+---
+
+## D11 — Engine delivery, client-side evaluation, server-side validation (Phase 4)
+
+### Delivery
+
+- The official `stockfish` npm build (19.0.2, `lite-single` flavour —
+  single-threaded, so no COOP/COEP headers are needed) is copied **verbatim**
+  to `public/engine/` by `scripts/install-engine.mjs` (`npm run engine`,
+  wired into `postinstall`/`predev`/`prebuild`). The `.wasm` must sit next to
+  the worker script because emscripten resolves it relative to the worker
+  URL — bundling it would break the path, so the files are static assets,
+  git-ignored, and regenerated rather than committed.
+- The script also writes `public/engine/engine.json` (package, version,
+  licence, flavour, URLs). The `/analysis` page reads that manifest at
+  request time, so every version and path shown to the user describes the
+  bytes actually installed — there is no version constant in the app that
+  could drift. The engine's `id name`/`author` shown while running are read
+  live from the UCI handshake.
+- GPL obligations from D2 ship as files: `/engine/Copying.txt` (GPL-3.0
+  text) and `/engine/SOURCE.md` (Corresponding Source pointer), both linked
+  from the analysis panel. ESLint ignores `public/engine/**` (minified
+  vendor code).
+
+### Where the engine runs
+
+**Only in the browser.** Stockfish runs in a Web Worker and speaks UCI over
+`postMessage` (`src/lib/engine/`). The Next server never loads the engine:
+
+- GPL software inside the Next server would sit in the same runtime as
+  application code, which is exactly the combination D2 avoids.
+- Evals are produced client-side, then submitted as **data**: ply, cp/mate,
+  best move (UCI), PV, depth, plus the runtime `id name` and the manifest
+  version. The server (`POST /api/analysis`) re-derives every classification
+  from those evaluations with the same code the browser displays, and
+  rejects a submission whose eval count, UCI shape, or best move **legality
+  in that exact position** does not match the stored PGN. The server never
+  trusts a client position, and never invents an eval.
+
+### One classifier, two consumers
+
+`deriveAnalysis()` in `src/lib/analysis/rows.ts` is the single place a move
+becomes a classification + accuracy numbers; the browser calls it to display
+a live run and the server calls it before storing. `StoredAnalysis` lives in
+`src/lib/analysis/types.ts` (not in the Mongoose model) so client code never
+imports a model, and `uciToSan`/`pvToSan`/`buildPositions` are shared for the
+same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
+
+### Notes from verification
+
+- **React StrictMode fetch guard:** the stored-analysis fetch originally
+  used a ref guard; dev StrictMode's double-effect invocation cancelled the
+  only deliverable request, so stored analysis never appeared after reload.
+  The guard is now state-based (`storedEntry.gameId === selectedGameId`)
+  with the `cancelled` cleanup kept — re-running when the answer is already
+  present costs at most one request; being wrong costs a missing analysis.
+- **Partial runs:** stopping early classifies only positions that were
+  actually searched (both sides need an eval before/after a move). The UI
+  says so explicitly, disables Save (the server requires one eval per
+  position), and shows `–%` rather than `0.0%` for a side with no judged
+  moves — an unjudged side must never read as a terrible score.
+
+---
+
+## D12 — Accounts, single-writer realtime rooms, anonymous guests (Phase 5)
+
+### Session strategy and adapter
+
+- Auth.js (`next-auth@5` beta) with `session: { strategy: "jwt" }` for
+  **every** provider: no `sessions` collection, no extra round-trip per
+  request, and the standalone socket server can verify a session with
+  `decode({ token, secret, salt })` where `salt` is the cookie name
+  (`authjs.session-token` / `__Secure-authjs.session-token`). A Mongo
+  session collection would have forced the socket process to query Auth.js
+  tables on every handshake.
+- The Mongo adapter runs on its **own** `MongoClient` (root `mongodb@6`,
+  `maxPoolSize: 2`, cached on `globalThis` to survive dev HMR) created
+  lazily through a `Proxy`. This was not cosmetic: mongoose 9 nests
+  `mongodb@7`/`bson@6.10`-incompatible drivers, and adapter queries through
+  mongoose's client crashed with `BSONVersionError`. `mongodb` is listed in
+  `serverExternalPackages` so Next bundles one copy.
+- `npm audit` reports 2 critical CVEs in `mongodb@6` with **no fix
+  available**. Accepted: the URI is a server-side secret, the adapter only
+  talks to the operator's own cluster, and mongoose cannot upgrade past
+  bson 6 without a breaking release. Recorded here rather than silently
+  ignored.
+- Passwords are Argon2id (`@node-rs/argon2`, memoryCost 19456, timeCost 2,
+  parallelism 1). No account linking (`allowDangerousEmailAccountLinking:
+  false`): an email+password identity and a Google identity with the same
+  address stay separate — merging them silently is how accounts get
+  hijacked. Google is conditional on env vars; the UI shows it as disabled
+  when they are absent instead of hiding it.
+- Registration uniqueness: email is enforced by a unique index; username
+  uniqueness is application-level only, so two simultaneous registrations
+  could theoretically race. Documented rather than papered over.
+
+### Identity: signed-in owners and anonymous visitors (claim)
+
+- `getOwnerId()` = signed-in user id **if present**, else the existing
+  `chessverse_owner` cookie — so Phase 3–4 data keeps working before
+  sign-in. `POST /api/auth/claim` merges that anonymous data into the
+  account idempotently (guarded by `User.claimedOwnerIds[]`), and AppShell
+  fires it once per load after a session appears.
+- Dashboard "Accounts" counts `User.countDocuments({ chessverse: true })`
+  — the shared Atlas cluster holds other projects' users, and an
+  unscoped count would present them as ChessVerse's.
+
+### Multiplayer: one writer per room
+
+- Host must be signed in and plays White; the guest joins through a raw
+  invite token (32 random bytes hex; **only its SHA-256 is stored**) with a
+  display name and no account. Time controls: 1+0 / 3+2 / 5+3 / 10+0 /
+  15+10 / unlimited (`activeColor: null`, the clock never ticks).
+- **REST creates and reads; the socket mutates.** `POST /api/multiplayer`
+  creates the room, `GET` lists/reads it, and from the moment of creation
+  every change (join, move, resign, eval consent, flag) happens on
+  `server/socket.ts`. Joining in particular is `game:join` over the socket,
+  never a REST call — two writers on one document is exactly the race the
+  single-writer design exists to prevent.
+- The socket process owns validation end to end: handshake auth
+  (`{roomId, inviteToken?}` + JWT cookie), a **per-room FIFO queue** with
+  setup enqueued synchronously first, and handlers that enqueue themselves
+  (a handler that re-entered `queue()` deadlocked — found in the 33-check
+  protocol smoke). `dispatch` is a synchronous joined-check plus a direct
+  handler call; disconnect/`game:sync` go through a `queued()` helper.
+- Positions are never trusted from the client: every `LiveGame` is rebuilt
+  by replaying stored SAN moves from the initial FEN through chess.js, and
+  state is persisted **before** it is broadcast, so a client that sees a
+  move can always reload it. A timeout sweep (250 ms) flags flags and idle
+  rooms are evicted after 5 minutes.
+- Guest identity is `guest:` + `sha256(token).slice(0,16)` — deterministic,
+  so the same link resumes the same seat after a reload; no server-side
+  guest session table.
+- The invite link is shown **once**, at creation (the DB keeps only the
+  hash). The raw token lives in this browser's `sessionStorage`, so the
+  link can be re-shown from the creating tab but never re-derived — the UI
+  states this instead of pretending a "copy link" button can always work.
+
+### Client patterns (enforced by the repo's React-Compiler lint rules)
+
+- `react-hooks/set-state-in-effect` forbids synchronous `setState` in
+  effect bodies, so: the room hook keeps a **roomId-keyed snapshot**
+  (a snapshot from another room simply does not match and the idle values
+  are reported without a write), `RoomClock` remounts via
+  `key={`${color}-${clock.startedAt}`}` for a fresh `now`, `LiveEval`
+  derives its per-position reset from `positionKey` (updates arrive only
+  from engine callbacks), and token/invite/name reads go through
+  `useSyncExternalStore` with a `null` server snapshot.
+- `react-hooks/error-boundaries` forbids JSX inside `try`/`catch`, so
+  server pages assign the *query result* to a variable in `try` and build
+  the element tree outside it (`lookupInvite`, `loadGames`).
+- Optimistic play: the board's local ply is watched for divergence —
+  `store === server + 1` with a matching prefix emits `game:move` with the
+  server's `seq`; anything else (take-back, branch) is overwritten with the
+  authoritative state. `game:error` clears the pending list and adopts the
+  server's state, so the server always wins and a rejected move cannot
+  leave a phantom piece on the board.
+
+## D13 — ChessVerse 2.0 playability upgrade
+
+### Board sizing: one height-aware rule for every page
+
+- `.board-fit` computes the board column width as
+  `clamp(min(100%, board-min + siblings), 100dvh - board-reserve - focus-shift + siblings, min(100%, board-max(46rem) + siblings))`.
+  Each page sets its own `--board-reserve` (the height taken by player
+  cards, toolbar, status line and banners) so Play, Analysis, Multiplayer and
+  replay keep the same perceived board size without ever forcing page scroll:
+  side rails are capped (`--rail-max`) and scroll internally instead of
+  stretching the page.
+- Every page adds `var(--focus-shift, 0px)` back into its rail cap and
+  sticky top offset. The shift is defined only inside
+  `@media (min-width: 1024px) { html.focus-mode { --focus-shift: 3.5rem } }`,
+  so on small screens focus mode changes nothing about sizing.
+
+### Focus mode and sidebar collapse are CSS-class driven
+
+- Persisted settings never render into server HTML. `AppShell` toggles
+  `focus-mode` / `sidebar-collapsed` on `<html>` inside a `useEffect`; the
+  stylesheet decides what they hide or shrink. That keeps first paint
+  identical between server and client (no hydration mismatch) and lets the
+  board's `--focus-shift` react in the same CSS layout pass.
+- Focus mode hides the sidebar and the top bar at >= lg, grows the board
+  budget by 3.5rem and shows a fixed "Exit focus" pill (also on `Esc`).
+- Collapsing the sidebar turns it into a 4.5rem icon rail; labels remain
+  available through `title` / `aria-label`. Both toggles live in the header
+  and in Settings -> Workspace.
+
+### Custom board skins
+
+- `custom` is a regular theme id. `resolveBoardTheme(id, customBoard)` returns
+  the user's light/dark hex pair as a full `BoardThemeDefinition`; colours are
+  validated to six-digit hex and fall back to safe defaults.
+- `useBoardTheme` still writes CSS variables imperatively in an effect (D6),
+  now re-running when the custom pair changes, so Play, Analysis,
+  Multiplayer, replay and the Board Studio preview all update live.
+- Editing a colour or clicking a preset switches the active theme to `custom`
+  automatically. Image-based ZIP theme packages remain unimplemented and are
+  labelled as such; `models/BoardTheme.ts` has no API/UI yet.
+
+### Guest room hosting without sign-in
+
+- `POST /api/multiplayer` no longer requires a session: the host id is the
+  session user id, otherwise `ensureOwnerId()` (mints the
+  `chessverse_owner` cookie). Anonymous hosts are named "Guest" and the
+  response includes `guest: true`; `GET` listing stays account-only.
+- The socket server's `identify()` now falls back to the same
+  `chessverse_owner` UUID cookie when there is no valid JWT, so the anonymous
+  host passes the hostId check and is seated as White. `seatColor` falls
+  through to the invite-token seat when a cookie identity does not match
+  host/white/black, so a browser that already holds an owner cookie can still
+  join through the invite link as Black.
+- `GET /api/multiplayer/[roomId]` resolves the viewer the same way. Guest
+  rooms are "not saved" only in the sense that they are scoped to a cookie
+  until sign-in: `POST /api/auth/claim` already re-keys `hostId` / white /
+  black ids to the account. The lobby states this plainly and gates the
+  Refresh button and saved list behind the session.
+
+### Terminal positions in analysis
+
+- Stockfish answers checkmate/stalemate with `bestmove (none)`; that used to
+  be read as a cancelled run, leaving the last position unanalysed.
+  `terminalEval(position)` in `src/lib/engine/analyse.ts` asks chess.js
+  whether legal moves remain; if not it returns the rule-fixed score
+  (checkmate +/- `MATE_CP` with `mate: 0`, stalemate `cp: 0`). Terminal
+  positions are recorded with `terminal: true`, empty `bestMove`, empty `pv`
+  and `depth: 0` without calling the engine.
+- The schema accepts the empty move and depth 0 only in that shape; the
+  server re-derives terminal positions from the stored PGN and requires an
+  exact match (rule score, no move/PV/lines, depth 0) while every non-terminal
+  ply must still carry a legal best move. Display maps `mate: 0` to `#` in
+  both the eval bar and the move table.
+
+### Analysis move table and keyboard navigation
+
+- The move table has a sticky header with an `X / Y plies` counter, an ARIA
+  progress bar, per-side columns, highlighted active row, per-move centipawn
+  loss and post-move evaluation (`#`, `+M3`, `+0.35`).
+- Play uses `F` (flip), `<-/->` (step), `Home/End` (start/live) and the Moves
+  header offers PGN/FEN copy built from a real chess.js replay. Analysis uses
+  `<-/->/Home/End` for stepping. Both ignore key events originating from form
+  fields or with Ctrl/Meta/Alt held.
+
+## D14 — Board sizing fix and HAK rename
+
+- **Focus mode grows the board.** `.board-fit`'s middle clamp term is
+  `100dvh - var(--board-reserve) + var(--focus-shift) + siblings`. The
+  previous `- var(--focus-shift)` subtracted the 3.5rem hidden-header gain
+  and shrank the board in focus mode. Focus mode now adds 56px to the board
+  on every board page (>= lg) instead of removing it.
+- **Compact board-page chrome.** Play and Analysis `PageContainer`s pass
+  explicit `pt-4 pb-3 lg:pt-4 lg:pb-3` so Tailwind's `lg:py-8` no longer
+  re-expands desktop padding and causes 12–14px page overflow. Player strips
+  (`PlayerCard`, replay `PlayerLine`) use `py-1`, board-fit gaps and page
+  header margins are tighter, and the replay/room board margins are `my-2`.
+  Each page's `--board-reserve` was recalibrated to its new non-board height:
+  Play `12.875rem` (`14.5rem` with status banner), Analysis
+  `calc(13.25rem + noticeReserve)`, Room `13.875rem`, Replay `15.625rem`.
+- **Verified with headless Chrome CDP at 1366×596:** Play 352→390px (focus
+  296→446px), Analysis 356→384px (focus 300→440px), Room 342→374px (focus
+  286→430px), Replay 310→346px (focus 272→402px); `scrollHeight === 596` and
+  no horizontal overflow in all 12 normal/collapsed/focus scenarios. At
+  1440×900 the `--board-max` 46rem cap still applies; at 1000×700 board
+  sizes also grew (Play 456→494px, Analysis 460→488px) with the expected
+  stacked-rail scroll below `lg`.
+- **Rename to HAK (Horse and King).** Visible branding, metadata, sign-in
+  heading, breadcrumb root and package name changed. Internal identifiers
+  (`chessverse_owner` cookie, `chessverse-settings` localStorage key,
+  `chessverse_room_*` session keys, the `chessverse` User field and database
+  name) are intentionally unchanged so existing sessions, saved preferences,
+  game ownership and stored data continue to work.

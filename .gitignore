@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# generated engine files (copied from node_modules/stockfish by scripts/install-engine.mjs)
+/public/engine/
+
 # production
 /build
 

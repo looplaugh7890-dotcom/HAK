@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Third-party engine build copied in by scripts/install-engine.mjs.
+    // Linting minified vendor code is noise; it is never modified by us.
+    "public/engine/**",
   ]),
 ]);
 

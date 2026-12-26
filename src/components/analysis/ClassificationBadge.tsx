@@ -1,0 +1,125 @@
+"use client";
+
+import type { MoveClassification } from "@/lib/chess/classify";
+import { cn } from "@/lib/utils";
+
+/**
+ * How each classification reads on screen.
+ *
+ * Symbols follow ordinary chess annotation (`??`, `?!`, `!`, `!!`) so they
+ * are recognisable without a legend, and every badge carries its full label
+ * as a tooltip and screen-reader text. Colours come from the design tokens
+ * (`--info`, `--success`, `--primary`, …) so light and dark themes stay
+ * coherent — no hardcoded hexes. Brilliant and Great are only ever granted
+ * with real MultiPV evidence; see `docs/CLASSIFICATION.md`.
+ */
+export interface ClassificationMeta {
+  label: string;
+  symbol: string;
+  hint: string;
+  /** Text, background and border colour as one Tailwind class list. */
+  className: string;
+}
+
+export const CLASSIFICATION_META: Record<MoveClassification, ClassificationMeta> = {
+  brilliant: {
+    label: "Brilliant",
+    symbol: "!!",
+    hint: "Engine's unique top move backed by a sound sacrifice or a transformative gain.",
+    className: "border-info/40 bg-info/10 text-info",
+  },
+  great: {
+    label: "Great",
+    symbol: "!",
+    hint: "A unique find: a save, a smaller sacrifice, or a clear evaluation gain.",
+    className: "border-success/40 bg-success/10 text-success",
+  },
+  best: {
+    label: "Best",
+    symbol: "★",
+    hint: "The engine's first choice in this position.",
+    className: "border-primary/40 bg-primary/10 text-primary",
+  },
+  excellent: {
+    label: "Excellent",
+    symbol: "!",
+    hint: "Within 20cp of the position's value — essentially as good as best.",
+    className: "border-accent-2/40 bg-accent-2/10 text-accent-2",
+  },
+  good: {
+    label: "Good",
+    symbol: "",
+    hint: "Gives away at most 50cp — a perfectly playable move.",
+    className: "border-border bg-muted/50 text-muted-foreground",
+  },
+  book: {
+    label: "Book",
+    symbol: "",
+    hint: "Follows the identified opening's curated move sequence.",
+    className: "border-book/40 bg-book/10 text-book",
+  },
+  forced: {
+    label: "Forced",
+    symbol: "",
+    hint: "The only legal move in the position — nothing to choose.",
+    className: "border-border bg-muted/50 text-dim",
+  },
+  inaccuracy: {
+    label: "Inaccuracy",
+    symbol: "?!",
+    hint: "Gives away between 51 and 100cp.",
+    className: "border-warning/40 bg-warning/10 text-warning",
+  },
+  mistake: {
+    label: "Mistake",
+    symbol: "?",
+    hint: "Gives away between 101 and 250cp.",
+    className: "border-destructive/35 bg-destructive/10 text-destructive/90",
+  },
+  blunder: {
+    label: "Blunder",
+    symbol: "??",
+    hint: "Gives away more than 250cp — a decisive error.",
+    className: "border-destructive/60 bg-destructive/20 text-destructive",
+  },
+};
+
+export interface ClassificationBadgeProps {
+  classification: MoveClassification;
+  /** Render the label text next to the symbol (used in summaries). */
+  showLabel?: boolean;
+  /** Tighter padding for dense move tables — symbol only. */
+  compact?: boolean;
+  className?: string;
+}
+
+/**
+ * A compact badge for one move classification.
+ *
+ * The symbol is always present; the full label is available as a tooltip
+ * and to screen readers, so the badge stays small in dense move tables
+ * without ever being ambiguous.
+ */
+export function ClassificationBadge({
+  classification,
+  showLabel = false,
+  compact = false,
+  className,
+}: ClassificationBadgeProps) {
+  const meta = CLASSIFICATION_META[classification];
+  return (
+    <span
+      title={meta.hint}
+      aria-label={`${meta.label}: ${meta.hint}`}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded border font-medium leading-none",
+        compact ? "px-1 py-0.5 text-xs" : "px-1.5 py-0.5 text-xs",
+        meta.className,
+        className,
+      )}
+    >
+      {meta.symbol && <span className="font-semibold">{meta.symbol}</span>}
+      {(showLabel || !meta.symbol) && <span>{meta.label}</span>}
+    </span>
+  );
+}

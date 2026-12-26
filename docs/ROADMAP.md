@@ -1,0 +1,148 @@
+# Roadmap
+
+Status key: **done** · **partial** · **todo** · **blocked**
+
+Nothing marked *todo* is implemented. Pages that are not built yet render an
+explicit `PhaseNotice` naming the phase instead of a fake UI.
+
+---
+
+## Phase 1 — Foundation · **done**
+
+- [x] Next.js 16.5.3 (App Router, TypeScript strict, Tailwind v4, `src/`, `@/*`)
+- [x] shadcn/ui components (21) + design tokens in `globals.css`
+- [x] MongoDB connection helper + six Mongoose models with indexes
+- [x] Chess core: `game.ts`, `pgn.ts`, `openings.ts` (ECO book), `themes.ts`,
+      `piece-sets.ts`, `material.ts`
+- [x] Game store (FEN + ply list, branching history, promotion, take-back)
+- [x] Settings store (persisted to `localStorage`)
+- [x] `docs/DECISIONS.md`, `docs/ROADMAP.md`, `.env.example`
+
+## Phase 2 — Local play, theming, sound · **done**
+
+- [x] `/play` — full local game: click-to-move and drag, legal-move dots,
+      last-move and check highlights, promotion dialog, take-back, step/go-to,
+      flip, PGN copy, new-game confirmation
+- [x] `/board-studio` — 8 board themes × 6 piece sets applied live
+- [x] `/settings` — orientation, coordinates, sounds, theme preferences
+- [x] Move sounds (10 synthesised WAVs) with mute toggle
+- [x] `/dashboard` — real DB-backed counts, honest empty/unconfigured/error
+      states; counts are scoped to this browser's owner cookie (D10), never
+      global — a shared cluster would otherwise present other projects'
+      rows as this app's figures
+- [ ] Unit tests for the rules layer (§13) — **todo**
+- [ ] Keyboard navigation on the board — **todo**
+- [ ] Drag-and-drop verified with real pointer input (synthetic events do not
+      drive dnd-kit) — **partial**: click-to-move path is verified end to end,
+      drag path is code-reviewed but not yet exercised with a real pointer
+
+## Phase 3 — PGN import and game library · **done**
+
+- [x] `POST /api/games` — Zod-validated PGN import, multi-game split,
+      `contentHash` dedupe (pre-filter + unique index, `ordered:false`)
+- [x] `GET /api/games` — paginated list, `q` + `result` filters
+- [x] `GET/DELETE /api/games/[id]` — read one, delete one (the delete also
+      removes that game's stored analyses, so no orphaned analysis can
+      survive its game), both owner-scoped
+- [x] `/import` — paste/upload a PGN, local validate, preview, save, outcome
+      panel (duplicates / rejected games reported per game)
+- [x] `/games` — library list, search + result filters, pagination, honest
+      empty / unconfigured / unreachable states
+- [x] `/games/[id]` — replay with the shared board, move list and navigation,
+      PGN download, delete with confirmation
+- [ ] PGN export of a multi-game selection — **todo** (single-game PGN
+      download exists on the review page; bulk export does not)
+- [ ] Auto-save of games played on `/play` — **todo** (a finished local game
+      is not written to the library yet)
+- [ ] Import/edit of game metadata (players, event, result) after import —
+      **todo**
+
+## Phase 4 — Stockfish analysis · **done**
+
+- [x] Stockfish WASM (npm `stockfish` 19.0.2, lite-single build) in a Web
+      Worker speaking UCI — `src/lib/engine/`, files copied verbatim to
+      `public/engine/` by `npm run engine` (D2, D11)
+- [x] GPL obligations shipped: `/engine/Copying.txt` (licence text) and
+      `/engine/SOURCE.md` (Corresponding Source pointer), linked from the
+      `/analysis` panel; version/paths read from `engine.json` manifest so
+      they describe the installed bytes
+- [x] `/analysis` — live evaluation, best-line (PV) arrow, depth/nodes/nps
+      readout, eval bar, stop/resume of a run
+- [x] Move classification (book/best/excellent/good/inaccuracy/mistake/
+      blunder/forced) from real engine output only, via one shared derivation
+      (`deriveAnalysis`) used by both the browser and the server (see
+      `docs/CLASSIFICATION.md`); “brilliant”/“great” deliberately not
+      computed and marked as such in the UI
+- [x] Accuracy per side from centipawn loss (estimated, labelled as such)
+- [x] `GameAnalysis` persistence per `(gameId, owner)` — server re-derives
+      and validates evaluations (count, UCI shape, legality in each position)
+      before storing; cross-owner reads/writes return the same “missing” as
+      a non-existent game (D10)
+- [x] Stored analyses reload with the game: rows, accuracy, eval bar and
+      best-move arrow all work from stored data without re-running the engine
+- [ ] Multi-game / bulk analysis queue — **todo** (one game per run)
+- [ ] Analysis of positions from live multiplayer games — **todo** (Phase 6)
+- [ ] Unit tests for the classifier against a fixed eval fixture — **todo**
+
+## Phase 5 — Accounts and private multiplayer · **done**
+
+- [x] Auth.js (JWT sessions): email/password with Argon2id, optional Google
+      (shown disabled until its env vars exist), Mongo adapter on its own
+      `MongoClient` (D12), sign-in on `/signin`
+- [x] Anonymous → account migration: `POST /api/auth/claim` merges the
+      owner cookie's data into the signed-in account, idempotently
+- [x] Private 1v1 via invitation links — raw token shown once at creation,
+      only its SHA-256 stored in `MultiplayerGame`
+- [x] Separate Socket.IO server (`npm run socket`); server-authoritative
+      move validation, per-room FIFO queue, SAN replay rebuild, clocks with
+      timeout sweep (D12)
+- [x] `/multiplayer` lobby (create/list), `/multiplayer/join` invite
+      resolver, `/multiplayer/[roomId]` live room (board, clocks, move
+      list, resign, connection banners)
+- [x] Reconnection/resume (token from URL or `sessionStorage`, `game:sync`
+      resync) and live evaluation opt-in per player (client-side Stockfish
+      depth 12, same `scoreToWhite` conversion as `/analysis`)
+- [ ] Auth rate limiting — **todo** (documented gap below)
+- [ ] Cross-site cookie strategy for Vercel + Railway deployment — **todo**
+      (Phase 6; `SameSite=Lax` works same-site only)
+
+## Phase 6 — Polish · **todo**
+
+- [ ] Custom piece-set upload (ZIP) — labelled Phase 6 in Board Studio today
+- [ ] Tablet/mobile layout pass against the acceptance criteria
+- [ ] Accessibility pass: focus order, ARIA on the board, reduced motion
+- [ ] Deployment: Vercel (web) + Railway (Socket.IO), `.env.example` → real
+      secrets
+
+---
+
+## Known honest gaps
+
+- **No auth rate limiting**: sign-in and registration accept unlimited
+  attempts. Add rate limiting (or a WAF rule) before exposing the login
+  form to the public internet.
+- **Username uniqueness is application-level only** — two simultaneous
+  registrations with the same username can race (email has a unique
+  index).
+- **OAuth account linking is disabled** (`allowDangerousEmailAccountLinking:
+  false`): a Google sign-in and a password account with the same email stay
+  separate identities, deliberately.
+- **The invite link is shown once, at creation.** Only its SHA-256 is
+  stored, so a room created in another browser cannot re-display its link —
+  the lobby says so; there is no rotation endpoint either.
+- **Cross-site cookies**: session cookies are `SameSite=Lax`, which is
+  fine for same-site dev (web + socket on localhost) but not for the
+  Vercel + Railway split origin — Phase 6 must add the proper cookie/domain
+  strategy before multiplayer works across those hosts.
+- Imported games belong to the signed-in account, or — before sign-in — to
+  an anonymous per-browser owner cookie (D10). Clearing site data without
+  signing in makes the library look empty; that is stated on `/import`.
+- Analysis runs one game at a time; there is no bulk/queue analysis, and
+  live multiplayer games cannot be analysed yet (Phase 6).
+- “Brilliant” and “great” classifications are deliberately not computed —
+  a missing label means “not computed”, never “not special”
+  (`docs/CLASSIFICATION.md`).
+- Accuracy is an estimate derived from centipawn loss with a documented
+  formula, not a published metric.
+- Bulk PGN export and auto-saving played games are not implemented.
+- Custom piece upload is not implemented.

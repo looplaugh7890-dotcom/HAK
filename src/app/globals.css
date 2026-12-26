@@ -1,26 +1,379 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * ChessVerse 2.0 design tokens
+ * ---------------------------------------------------------------------------
+ * Dark-first. Deep charcoal-green surfaces, a single sage accent used
+ * sparingly for hierarchy, and a light theme that mirrors the same system.
+ *
+ * Rules of the house:
+ *  - One accent (sage) for interactive/primary states; mint, amber, sky and
+ *    rose are reserved for semantic meaning (success / warning / info /
+ *    error) and data — never decoration.
+ *  - Surfaces step in three rungs: sunken (#0E1211) → base (#0B0E0D) →
+ *    panel (#171C19) → raised (#1D2420).
+ *  - Geist Sans for interface text, Geist Mono for notation, clocks,
+ *    evaluations and statistics (tabular numerals).
+ *  - The board is the visual centerpiece; chrome stays quiet.
+ */
+
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* ChessVerse extras */
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-dim: var(--dim);
+  --color-accent-2: var(--accent-2);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-book: var(--book);
+  --color-eval-white: var(--eval-white);
+  --color-eval-black: var(--eval-black);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Dark palette is the default so there is no light flash before hydration. */
+:root {
+  /* surfaces */
+  --background: #0b0e0d;
+  --foreground: #f1f3ef;
+  --card: #171c19;
+  --card-foreground: #f1f3ef;
+  --popover: #1d2420;
+  --popover-foreground: #f1f3ef;
+  --surface: #171c19;
+  --surface-raised: #1d2420;
+  --surface-sunken: #0e1211;
+
+  /* accent + semantics */
+  --primary: #82b879;
+  --primary-foreground: #0b100c;
+  --secondary: #1d2420;
+  --secondary-foreground: #dde3dc;
+  --muted: #171c19;
+  --muted-foreground: #a1aaa2;
+  --dim: #747f76;
+  --accent: #1d2420;
+  --accent-foreground: #f1f3ef;
+  --accent-2: #b6d6a6;
+  --destructive: #df7777;
+  --success: #7fc8a2;
+  --warning: #e5b65c;
+  --info: #7eb6d9;
+  --book: #a99cf0;
+
+  /* lines */
+  --border: #29332c;
+  --input: #29332c;
+  --ring: #82b879;
+  --radius: 0.5rem;
+
+  /* sidebar */
+  --sidebar: #101412;
+  --sidebar-foreground: #a1aaa2;
+  --sidebar-primary: #82b879;
+  --sidebar-primary-foreground: #0b100c;
+  --sidebar-accent: #1d2420;
+  --sidebar-accent-foreground: #f1f3ef;
+  --sidebar-border: #232b25;
+  --sidebar-ring: #82b879;
+
+  /* data / charts */
+  --chart-1: #82b879;
+  --chart-2: #7eb6d9;
+  --chart-3: #e5b65c;
+  --chart-4: #b6d6a6;
+  --chart-5: #df7777;
+
+  /* evaluation bar */
+  --eval-white: #f1f3ef;
+  --eval-black: #141815;
+
+  /* Default board colours (overridden at runtime by board themes) */
+  --board-light: #e6ebe2;
+  --board-dark: #5a7d51;
+  --board-border: #0e1211;
+  --board-highlight: rgb(247 247 105 / 0.5);
+  --board-last-move: rgb(247 247 105 / 0.42);
+  --board-check: rgb(214 82 62 / 0.72);
+  --board-selected: rgb(130 184 121 / 0.55);
+}
+
+/*
+ * Light theme. Applied by next-themes as `class="light"` on <html>; the
+ * dark values above remain the pre-hydration default either way.
+ */
+.light {
+  color-scheme: light;
+
+  --background: #f3f5f1;
+  --foreground: #151a14;
+  --card: #ffffff;
+  --card-foreground: #151a14;
+  --popover: #ffffff;
+  --popover-foreground: #151a14;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #edf1e9;
+
+  --primary: #3f7a38;
+  --primary-foreground: #ffffff;
+  --secondary: #e8ece3;
+  --secondary-foreground: #2a312a;
+  --muted: #ecf0e7;
+  --muted-foreground: #5f6a5c;
+  --dim: #7c8778;
+  --accent: #e4eadd;
+  --accent-foreground: #151a14;
+  --accent-2: #3f7a38;
+  --destructive: #c05757;
+  --success: #2f7d55;
+  --warning: #9a7b1f;
+  --info: #3d6e8f;
+  --book: #6d5bc4;
+
+  --border: #d9e0d4;
+  --input: #ccd5c7;
+  --ring: #3f7a38;
+
+  --sidebar: #fafbf8;
+  --sidebar-foreground: #5f6a5c;
+  --sidebar-primary: #3f7a38;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e9eee2;
+  --sidebar-accent-foreground: #151a14;
+  --sidebar-border: #e0e6da;
+  --sidebar-ring: #3f7a38;
+
+  --chart-1: #3f7a38;
+  --chart-2: #3d6e8f;
+  --chart-3: #9a7b1f;
+  --chart-4: #6f9e5f;
+  --chart-5: #c05757;
+
+  --eval-white: #fafaf7;
+  --eval-black: #333a34;
+}
+
+.dark {
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 32%, transparent);
+  }
+  /* Technical values (notation, clocks, evals, stats) always line up. */
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-geist-mono);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* Board theme variables are applied inline; these expose them to Tailwind. */
+  .board-surface {
+    background-color: var(--board-light);
+  }
+
+  /*
+   * Chess.com-style board fitting: the board takes as much of the viewport
+   * as the page's chrome leaves, never more than `--board-max`, and never
+   * less than `--board-min` — on a very short window the page scrolls a
+   * little instead of shrinking the board to a stamp. The board is square,
+   * so bounding its width bounds its height.
+   *
+   *   --board-reserve  everything around the board that must fit in the
+   *                    viewport besides it (top bar, page padding, header,
+   *                    player cards, control strips) — each page measures
+   *                    its own and sets this.
+   *   --board-siblings width of items sharing the board's row (the eval
+   *                    bar): the wrapper grows sideways for them while the
+   *                    board itself keeps the full height budget.
+   *   --board-max      board ceiling (default 46rem ≈ 736px, chess.com-like).
+   *   --board-min      board floor on short desktop viewports (17rem).
+   *
+   *   --focus-shift     extra height the board gains when focus mode hides
+   *                    the top bar (3.5rem on desktop, 0 elsewhere). Defined
+   *                    on `html` so every page's reserve and rail cap can
+   *                    opt in with one variable. It is *added* to the
+   *                    height budget so focus mode grows the board instead
+   *                    of shrinking it.
+   *
+   * Below lg the sidebar collapses and pages scroll naturally: the board
+   * still follows the same height budget, so on a phone it simply spans
+   * its column edge-to-edge (the width cap binds before the height does),
+   * like chess.com.
+   */
+  .board-fit {
+    width: clamp(
+      min(100%, calc(var(--board-min, 17rem) + var(--board-siblings, 0px))),
+      calc(
+        100dvh - var(--board-reserve, 16rem) + var(--focus-shift, 0px) +
+          var(--board-siblings, 0px)
+      ),
+      min(100%, calc(var(--board-max, 46rem) + var(--board-siblings, 0px)))
+    );
+    margin-inline: auto;
+  }
+
+  /*
+   * Focus mode (>= lg): the top bar is hidden, so the board's height budget
+   * grows by the bar's height and sticky rails sit closer to the top edge.
+   * Driven purely by a class on <html> so server render and the client's
+   * first paint agree — no hydration mismatch while localStorage rehydrates.
+   */
+  @media (min-width: 1024px) {
+    html.focus-mode {
+      --focus-shift: 3.5rem;
+    }
+
+    html.focus-mode .app-header,
+    html.focus-mode .app-sidebar {
+      display: none;
+    }
+
+    html.focus-mode .focus-exit {
+      display: inline-flex;
+    }
+  }
+
+  /*
+   * Collapsed sidebar (>= lg): an icon rail. Labels, group headings and the
+   * brand word mark hide; items centre so the rail reads as a tool strip.
+   */
+  @media (min-width: 1024px) {
+    html.sidebar-collapsed .app-sidebar {
+      width: 4.5rem;
+    }
+
+    html.sidebar-collapsed .app-sidebar .nav-label,
+    html.sidebar-collapsed .app-sidebar .nav-group-label,
+    html.sidebar-collapsed .app-sidebar .brand-text,
+    html.sidebar-collapsed .app-sidebar .account-text,
+    html.sidebar-collapsed .app-sidebar .account-chevron {
+      display: none;
+    }
+
+    html.sidebar-collapsed .app-sidebar .nav-item,
+    html.sidebar-collapsed .app-sidebar .account-row {
+      justify-content: center;
+      padding-inline: 0;
+    }
+  }
+
+  /* Floating exit affordance for focus mode — hidden until it is active. */
+  .focus-exit {
+    display: none;
+  }
+
+  /* Subtle page entrance — fast, no bounce, respects reduced motion. */
+  .page-enter {
+    animation: cv-page-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes cv-page-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page-enter {
+      animation: none;
+    }
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #2f3a33 transparent;
+  }
+
+  .light .scrollbar-thin {
+    scrollbar-color: #c6cfc0 transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #2f3a33;
+    border-radius: 999px;
+  }
+
+  .light .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #c6cfc0;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
 }

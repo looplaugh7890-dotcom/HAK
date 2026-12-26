@@ -1,36 +1,139 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HAK — Horse and King
 
-## Getting Started
+A chess platform: play, PGN import and library, Stockfish analysis with move
+classification, and private 1v1 multiplayer — dark-first, board-first.
+(Formerly ChessVerse; internal keys such as the `chessverse_owner` cookie and
+`chessverse-settings` storage key are kept stable so existing sessions and
+saved preferences keep working.)
 
-First, run the development server:
+**Status:** Phases 1–5 complete (local play, theming, sound, dashboard, PGN
+import/library, Stockfish analysis with move classification, Auth.js accounts
+and private 1v1 multiplayer over a separate Socket.IO server). Phase 6
+(polish/deployment) is not built yet; unfinished items say so on screen
+instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install          # also installs the Stockfish engine files (npm run engine)
+cp .env.example .env.local   # add MONGODB_URI (required for accounts/multiplayer)
+npm run dev          # web app on :3000
+npm run socket       # realtime server on :3001 (multiplayer)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without `MONGODB_URI` everything except database-backed pages works; the
+dashboard shows an explicit "database not configured" state. Without
+`NEXT_PUBLIC_SOCKET_URL` the multiplayer room says live play is
+unavailable instead of pretending to connect.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Next.js dev server (Turbopack) |
+| `npm run socket` | Standalone Socket.IO realtime server (multiplayer; needs `.env.local`) |
+| `npm run build` | Production build |
+| `npm run start` | Serve the production build |
+| `npm run lint` | ESLint (Next 16 removed `next lint`) |
+| `npm run engine` | Copy the Stockfish WASM engine into `public/engine/` and write its manifest (also runs on `postinstall` / `predev` / `prebuild`) |
+| `node scripts/generate-sounds.mjs` | Regenerate the WAV assets in `public/sounds/` |
+| `node scripts/api-smoke.mjs` | API smoke test for import/dedupe/pagination/ownership/delete — needs the dev server running and `MONGODB_URI` set; it deletes everything it creates |
+| `npm run socket-smoke` | Realtime protocol smoke test (37 checks: guest/signed-in auth, seating, moves, rollback, clocks, resignation, reconnect, cleanup) — needs the socket server running and `.env.local`; it deletes every room it creates |
 
-To learn more about Next.js, take a look at the following resources:
+## Layout
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+src/
+  app/                 routes: dashboard, play, board-studio, settings,
+                       analysis (engine workbench), games + import (live),
+                       signin (Auth.js), multiplayer + multiplayer/join +
+                       multiplayer/[roomId] (lobby, invite gate, live room)
+  components/
+    analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
+                       ClassificationBadge
+    auth/              SignInForm
+    chess/             ChessboardPanel, MoveList, GameControls, PromotionDialog,
+                       PlayerCard, pieces/geometry (original SVG artwork)
+    games/             GameReplay, DeleteGameButton
+    import/            ImportForm (live PGN preview)
+    layout/            AppShell, PhaseNotice
+    multiplayer/       LobbyClient, JoinGate, RoomClock, LiveEval
+    ui/                shadcn components
+  hooks/               useBoardTheme, useMoveSound, useMultiplayerRoom
+  lib/
+    mongodb.ts         cached connection + isDatabaseConfigured()
+    auth.ts            Auth.js config (JWT sessions, Mongo adapter)
+    auth-actions.ts    sign-in / register / sign-out server actions
+    owner.ts           anonymous owner cookie + account claim (D10/D12)
+    api/games.ts       library queries: import, list, read, delete
+    api/analysis.ts    analysis queries + server-side validation (D11)
+    api/multiplayer.ts room create/list/get + invite-token hashing (D12)
+    validation/        Zod schemas for the games/analysis/multiplayer APIs
+    engine/            UCI parsing, Web Worker client, run loop, manifest
+    analysis/rows.ts   deriveAnalysis — the single move classifier (D11)
+    multiplayer/       time controls, public game state, socket helpers
+    chess/             game, pgn, openings, themes, piece-sets, material,
+                       classify (classification + accuracy), positions, uci-move
+  models/              User, Game, GameAnalysis, MultiplayerGame,
+                       BoardTheme, UserSettings (indexes in schema)
+  stores/              game-store (chess state), settings-store (persisted)
+server/                socket.ts — standalone Socket.IO room server (D12)
+scripts/               install-engine.mjs (npm run engine), generate-sounds.mjs,
+                       api-smoke.mjs, socket-smoke.mjs
+docs/                  DECISIONS.md, ROADMAP.md, CLASSIFICATION.md
+public/engine/         Stockfish WASM + licence/source pointers (git-ignored,
+                       regenerated by `npm run engine`)
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Rules and data honesty
 
-## Deploy on Vercel
+- Every move is validated by `chess.js`. The board component never decides
+  legality on its own, and the server will never trust a client-supplied
+  position: the multiplayer room server rebuilds every game by replaying
+  stored SAN moves from the initial FEN before accepting a request (D12).
+- Numbers on the dashboard are real database counts, or an explicit
+  "not configured" message — never placeholders.
+- Importing re-parses the PGN with `chess.js` on the server; the preview on
+  `/import` is computed by the same parser locally and nothing positional is
+  ever sent from the browser.
+- Opening a stored game re-parses its PGN before replaying it. If a record
+  ever fails to parse, the raw PGN is shown and offered for download instead
+  of being silently dropped or half-replayed.
+- Games belong to the signed-in account when there is one, and otherwise to
+  an httpOnly owner cookie that `/api/auth/claim` merges into the account on
+  sign-in — see D10 and D12 in `docs/DECISIONS.md` for what that does and
+  does not guarantee. Known gap: there is no sign-in rate limiting yet.
+- Engine evaluations, classifications and accuracy on `/analysis` come from a
+  real Stockfish WASM search running in the browser's Web Worker. The server
+  never runs the engine: it validates the submitted evaluations against the
+  game's actual positions before storing them (D11). “Brilliant” and “great”
+  are deliberately not computed — see [`docs/CLASSIFICATION.md`](docs/CLASSIFICATION.md).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Licensing
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
+
+- App code: MIT.
+- `chess.js` BSD-2-Clause, `react-chessboard` MIT, `cn` MIT.
+- Piece artwork is original to this repository (the Cburnett-derived default
+  set was avoided to keep share-alike licences out of the project).
+- **Stockfish (GPL-3.0)** is used as an unmodified separate work: the
+  official `stockfish` npm build (19.0.2) is copied verbatim into
+  `public/engine/` and loaded into a Web Worker, spoken to only over UCI
+  (D2). Its licence text and Corresponding Source pointer ship with the app
+  and are linked from the `/analysis` panel:
+  licence at `/engine/Copying.txt`, source at `/engine/SOURCE.md` (upstream:
+  <https://github.com/official-stockfish/stockfish>).
+  `public/engine/` is git-ignored and regenerated by `npm run engine`;
+  see D11 in `docs/DECISIONS.md`.
+
+## Deployment (Phase 6)
+
+- Web: Vercel.
+- Realtime: separate Socket.IO server (Railway or any Node host). Note:
+  session cookies are `SameSite=Lax`, so the two hosts must be made
+  same-site (or the cookie strategy changed) before they can share a
+  session — tracked as a Phase 6 gap in `docs/ROADMAP.md`.
+- Secrets live in environment variables only (`.env.example`).
