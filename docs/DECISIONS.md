@@ -506,8 +506,11 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   environment variables and a single Node.js process per site, but block
   inbound WebSockets and custom ports and stop requests at 120 seconds.
   The Socket.IO server (`server/socket.ts`) therefore cannot run on the same
-  Hostinger Web App; it is deployed separately (VPS or WebSocket-capable PaaS)
-  and the web app points at it via `NEXT_PUBLIC_SOCKET_URL` (build-time).
+  Hostinger Web App; full live multiplayer needs a Hostinger VPS (or another
+  host permitting inbound WebSockets) where the web and socket server can
+  share a domain. `NEXT_PUBLIC_SOCKET_URL` exists for compatible setups, but
+  a cross-domain socket host cannot receive the browser's session/owner
+  cookies, which the socket handshake uses for identity.
 - Hostinger's build servers require `next build --webpack` for Next.js
   16.3.3+ (Turbopack needs a newer glibc). `package.json`'s `build` script now
   uses webpack, and `postcss.config.mjs` with `@tailwindcss/postcss` replaces

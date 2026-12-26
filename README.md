@@ -54,13 +54,14 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   and only allow one process/port per site, so `server/socket.ts` (Socket.IO)
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
-  dashboard, settings and replay. To enable live multiplayer, deploy the
-  socket server separately (Hostinger VPS, Railway, Render, Fly.io, etc.) with
-  the same `MONGODB_URI` and `AUTH_SECRET`, `AUTH_URL` set to the Hostinger
-  site URL, and `npm run socket` (or `node --import tsx server/socket.ts`)
-  using the host-injected `PORT`; then set `NEXT_PUBLIC_SOCKET_URL` on the web
-  app to that server's `https://` URL and redeploy. Without it, the room UI
-  honestly reports that live play is unavailable.
+  dashboard, settings and replay. For full live multiplayer, use a Hostinger
+  VPS (or another host that permits inbound WebSockets) and run both the web
+  app and the socket server there with a shared domain. Pointing the web app
+  at a socket server on a different domain is not a complete workaround:
+  browsers do not send the web app's session/owner cookies to another domain,
+  and signed-in/guest-host socket authentication depends on those cookies.
+  Without a reachable socket server the room UI honestly reports that live
+  play is unavailable.
 
 Without `MONGODB_URI` everything except database-backed pages works; the
 dashboard shows an explicit "database not configured" state. Without
