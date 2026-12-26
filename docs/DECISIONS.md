@@ -499,3 +499,21 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   `chessverse_room_*` session keys, the `chessverse` User field and database
   name) are intentionally unchanged so existing sessions, saved preferences,
   game ownership and stored data continue to work.
+
+## D15 — Hostinger Web Apps deployment constraints
+
+- Hostinger Web Apps (web/cloud plans) support Next.js SSR, API routes,
+  environment variables and a single Node.js process per site, but block
+  inbound WebSockets and custom ports and stop requests at 120 seconds.
+  The Socket.IO server (`server/socket.ts`) therefore cannot run on the same
+  Hostinger Web App; it is deployed separately (VPS or WebSocket-capable PaaS)
+  and the web app points at it via `NEXT_PUBLIC_SOCKET_URL` (build-time).
+- Hostinger's build servers require `next build --webpack` for Next.js
+  16.3.3+ (Turbopack needs a newer glibc). `package.json`'s `build` script now
+  uses webpack, and `postcss.config.mjs` with `@tailwindcss/postcss` replaces
+  the Turbopack-only Tailwind loader for webpack builds. `next dev` still uses
+  Turbopack. Engine assets stay regenerated at install/build time.
+- The socket server now honours a host-injected `PORT` before `SOCKET_PORT` so
+  it can run on Railway/Render-style hosts unchanged. `AUTH_URL` must be the
+  public web URL (used by Auth.js and the socket CORS origin); `AUTH_SECRET`
+  and `MONGODB_URI` must match between the web app and socket server.

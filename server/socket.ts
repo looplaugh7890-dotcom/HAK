@@ -56,7 +56,8 @@ import {
 // Configuration
 // ---------------------------------------------------------------------------
 
-const PORT = Number(process.env.SOCKET_PORT ?? 3001);
+// Managed hosts (Railway/Render/Fly) inject PORT; local dev uses SOCKET_PORT.
+const PORT = Number(process.env.PORT ?? process.env.SOCKET_PORT ?? 3001);
 const AUTH_SECRET = process.env.AUTH_SECRET;
 /** Browser origin allowed to connect (the Next.js deployment). */
 const ORIGIN = process.env.AUTH_URL ?? "http://localhost:3000";
