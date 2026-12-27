@@ -1,16 +1,22 @@
 /*
  * HAK Stockfish worker loader (D18).
  *
- * The unmodified Stockfish worker in `stockfish-19-lite-single.core.js` loads
- * its `.wasm` with `WebAssembly.instantiateStreaming` and has no fallback.
- * Some static hosts (Hostinger among them) serve `.wasm` files as
+ * The unmodified Stockfish worker in `stockfish-19-lite-single.v2.core.js`
+ * loads its `.wasm` with `WebAssembly.instantiateStreaming` and has no
+ * fallback. Some static hosts (Hostinger among them) serve `.wasm` files as
  * `text/plain`, which makes streaming compilation fail with "Incorrect
  * response MIME type. Expected 'application/wasm'."
  *
  * This tiny wrapper is served at the worker URL, so the engine still derives
- * its wasm URL from this script's location. It adds an ArrayBuffer fallback
- * when the response MIME is not `application/wasm` (or streaming fails for
- * any other reason), then imports the original engine script unchanged.
+ * its wasm URL from this script's location (the core replaces `.js` with
+ * `.wasm`, hence the matching `stockfish-19-lite-single.v2.wasm` name). It
+ * adds an ArrayBuffer fallback when the response MIME is not
+ * `application/wasm` (or streaming fails for any other reason), then imports
+ * the original engine script unchanged.
+ *
+ * The `v2` filename is deliberate: Hostinger serves `.js` with
+ * `Cache-Control: public, max-age=604800`, so an unchanged worker URL keeps
+ * running the old cached script for up to 7 days after a fix like this one.
  */
 (function () {
   var streaming = WebAssembly.instantiateStreaming;
@@ -46,4 +52,4 @@
   }
 })();
 
-importScripts("./stockfish-19-lite-single.core.js");
+importScripts("./stockfish-19-lite-single.v2.core.js");

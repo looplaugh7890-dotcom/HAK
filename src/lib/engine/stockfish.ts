@@ -20,7 +20,7 @@ import {
 } from "./uci";
 
 /** Default worker URL; callers that have the installed manifest pass its `script` instead. */
-export const ENGINE_SCRIPT = "/engine/stockfish-19-lite-single.js";
+export const ENGINE_SCRIPT = "/engine/stockfish-19-lite-single.v2.js";
 
 export interface EngineIdentity {
   name: string;

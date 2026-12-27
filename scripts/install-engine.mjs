@@ -24,9 +24,18 @@ const from = join(root, "node_modules", "stockfish");
 const to = join(root, "public", "engine");
 
 const FLAVOR = "lite-single";
-const JS = `stockfish-19-${FLAVOR}.js`;
-const CORE_JS = `stockfish-19-${FLAVOR}.core.js`;
-const WASM = `stockfish-19-${FLAVOR}.wasm`;
+// Upstream filenames inside the npm package.
+const SOURCE_JS = `stockfish-19-${FLAVOR}.js`;
+const SOURCE_WASM = `stockfish-19-${FLAVOR}.wasm`;
+// Public asset tag. Bump it whenever a change to the loader, core or wasm must
+// bypass stale copies already cached by a host/CDN or browser: Hostinger sends
+// `Cache-Control: public, max-age=604800` for `.js`, so reusing the same worker
+// URL keeps the old script alive for up to 7 days. The core derives its wasm
+// URL by replacing `.js` with `.wasm`, so loader and wasm share the stem.
+const ASSET_TAG = "v2";
+const JS = `stockfish-19-${FLAVOR}.${ASSET_TAG}.js`;
+const CORE_JS = `stockfish-19-${FLAVOR}.${ASSET_TAG}.core.js`;
+const WASM = `stockfish-19-${FLAVOR}.${ASSET_TAG}.wasm`;
 const LOADER = join(root, "scripts", "engine-worker-loader.js");
 
 if (!existsSync(from)) {
@@ -39,8 +48,8 @@ if (!existsSync(from)) {
 mkdirSync(to, { recursive: true });
 
 for (const [sourceName, targetName] of [
-  [JS, CORE_JS],
-  [WASM, WASM],
+  [SOURCE_JS, CORE_JS],
+  [SOURCE_WASM, WASM],
 ]) {
   const source = join(from, "bin", sourceName);
   if (!existsSync(source)) {

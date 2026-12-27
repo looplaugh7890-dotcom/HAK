@@ -243,7 +243,7 @@ deliberate temporary state, not a design for accounts.
   URL — bundling it would break the path, so the files are static assets.
   They were initially git-ignored and regenerated; D18 changed this to
   committed files and added a small HAK loader wrapper (the upstream engine
-  itself stays unmodified in `stockfish-19-lite-single.core.js`) after a
+  itself stays unmodified in `stockfish-19-lite-single.v2.core.js`) after a
   managed host served `.wasm` with the wrong MIME type.
 - The script also writes `public/engine/engine.json` (package, version,
   licence, flavour, URLs). The `/analysis` page reads that manifest at
@@ -696,16 +696,27 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   `.wasm` relative to the worker URL. GPL-3.0 obligations are unchanged and
   now also travel with the repository.
 - **MIME fallback wrapper.** `scripts/engine-worker-loader.js` is copied to
-  `public/engine/stockfish-19-lite-single.js`; the unmodified Stockfish build
-  is copied beside it as `stockfish-19-lite-single.core.js`. The wrapper runs
-  at the worker URL (so the engine still derives the correct `.wasm` path),
-  temporarily wraps `WebAssembly.instantiateStreaming` to compile via
+  the versioned worker URL `public/engine/stockfish-19-lite-single.v2.js`;
+  the unmodified Stockfish build is copied beside it as
+  `stockfish-19-lite-single.v2.core.js` (and `.v2.wasm`). The wrapper runs at
+  the worker URL (so the engine still derives the correct `.wasm` path by
+  replacing `.js` with `.wasm`, which is why loader and wasm share the same
+  stem), temporarily wraps `WebAssembly.instantiateStreaming` to compile via
   `WebAssembly.instantiate(await response.arrayBuffer())` when the response
   MIME is not `application/wasm` (and to fall back if streaming fails), then
   `importScripts` the original engine. The engine bytes themselves are never
   modified.
+- **Cache-busted asset tag (`v2`).** After the first wrapper deploy, the live
+  Hostinger check passed 6/6 yet a browser still ran the old 28 KB worker and
+  threw the MIME error: Hostinger's CDN serves `/engine/*.js` with
+  `Cache-Control: public, max-age=604800` (7 days), so the old script under
+  the unchanged URL stayed cached. `scripts/install-engine.mjs` now carries an
+  `ASSET_TAG` (`v2`) in the loader/core/wasm filename; `engine.json` points
+  the app at the tagged URLs and `LiveEval` fetches `engine.json` with a
+  unique query and `cache: "no-store"`. Bump `ASSET_TAG` whenever the loader,
+  core or wasm changes and old cached copies must be bypassed.
 - **Headers.** `next.config.ts` still explicitly sets `Content-Type:
-  application/wasm` on `/engine/stockfish-19-lite-single.wasm` and
+  application/wasm` on `/engine/stockfish-19-lite-single.v2.wasm` and
   `text/javascript; charset=utf-8` on the worker entry for hosts that honour
   Next headers. Hostinger's static layer ignores them (it serves
   `text/plain` / `application/x-javascript`), which is why the worker wrapper
@@ -717,5 +728,7 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   (6 checks), exiting non-zero on failure.
   On 2026-12-27 the production Hostinger check found the wasm served as
   `text/plain` while the real worker failed with the MIME error; the wrapper
-  fallback is the fix for that host. A 404 after redeploy means the deployment
+  fallback is the fix for that host. Because Hostinger caches `.js` for 7
+  days, the tagged `.v2` filenames are required for clients that loaded the
+  original worker before the fix. A 404 after redeploy means the deployment
   is still on an old build or not serving `public/`.

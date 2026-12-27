@@ -10,11 +10,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: "/engine/stockfish-19-lite-single.wasm",
+        source: "/engine/stockfish-19-lite-single.v2.wasm",
         headers: [{ key: "Content-Type", value: "application/wasm" }],
       },
       {
-        source: "/engine/stockfish-19-lite-single.js",
+        source: "/engine/stockfish-19-lite-single.v2.js",
         headers: [
           { key: "Content-Type", value: "text/javascript; charset=utf-8" },
         ],

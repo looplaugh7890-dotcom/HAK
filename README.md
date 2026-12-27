@@ -40,18 +40,21 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   repository (D18), so the Stockfish files deploy even when a host skips
   `postinstall`/`prebuild`; those scripts still regenerate them on install
   and build.
-- **Engine on the hosted site:** analysis and live evaluation both load
-  `/engine/stockfish-19-lite-single.js` + `.wasm` in the browser. After
-  deploying, run `npm run engine-check -- https://your-domain` (or open the
-  three `/engine/...` URLs). It verifies the files return 200 and that the
-  `.wasm` is a real wasm binary. Hostinger serves `.wasm` as `text/plain`,
-  so the worker entry is HAK's small loader wrapper
-  (`scripts/engine-worker-loader.js`): it matches the MIME requirement and
-  falls back to compiling an ArrayBuffer when streaming is refused, then
-  imports the unmodified Stockfish core (D18). `next.config.ts` also sets
-  `application/wasm` for hosts that honour Next headers. If the files return
-  404, the host is not serving the repository's `public/` output or is on an
-  older deployment.
+- **Engine on the hosted site:** analysis and live evaluation both load the
+  cache-versioned `/engine/stockfish-19-lite-single.v2.js` + `.wasm` in the
+  browser (the exact URLs come from `engine.json`). After deploying, run
+  `npm run engine-check -- https://your-domain` (or open the manifest URLs).
+  It verifies the files return 200 and that the `.wasm` is a real wasm binary.
+  Hostinger serves `.wasm` as `text/plain`, so the worker entry is HAK's small
+  loader wrapper (`scripts/engine-worker-loader.js`): it matches the MIME
+  requirement and falls back to compiling an ArrayBuffer when streaming is
+  refused, then imports the unmodified Stockfish core (D18). `next.config.ts`
+  also sets `application/wasm` for hosts that honour Next headers. Hostinger
+  caches `.js` for 7 days (`max-age=604800`), so the `v*` asset tag in the
+  filenames must be bumped whenever the loader/core/wasm changes; otherwise
+  browsers keep running the old cached worker. If the files return 404, the
+  host is not serving the repository's `public/` output or is on an older
+  deployment.
 - **Environment variables** (set in Hostinger before deploying; `.env.local`
   is git-ignored and not uploaded):
 

@@ -91,7 +91,12 @@ export function LiveEval({ fen, turn, className }: LiveEvalProps) {
       // written by scripts/install-engine.mjs from the package itself).
       let script: string | undefined;
       try {
-        const response = await fetch("/engine/engine.json");
+        // The manifest names cache-versioned worker files, so it must never
+        // come from an old HTTP/CDN cache (Hostinger's edge caches static
+        // files) — use a unique query plus `no-store`.
+        const response = await fetch(`/engine/engine.json?t=${Date.now()}`, {
+          cache: "no-store",
+        });
         if (response.ok) {
           const manifest = (await response.json()) as EngineManifest;
           script = manifest.script;

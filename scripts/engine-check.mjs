@@ -39,8 +39,8 @@ try {
   check("manifest: /engine/engine.json is reachable JSON", false, error.message);
 }
 
-const scriptPath = manifest?.script ?? "/engine/stockfish-19-lite-single.js";
-const wasmPath = manifest?.wasm ?? "/engine/stockfish-19-lite-single.wasm";
+const scriptPath = manifest?.script ?? "/engine/stockfish-19-lite-single.v2.js";
+const wasmPath = manifest?.wasm ?? "/engine/stockfish-19-lite-single.v2.wasm";
 
 try {
   const response = await get(scriptPath);
