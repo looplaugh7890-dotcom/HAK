@@ -242,7 +242,9 @@ deliberate temporary state, not a design for accounts.
   the worker script because emscripten resolves it relative to the worker
   URL — bundling it would break the path, so the files are static assets.
   They were initially git-ignored and regenerated; D18 changed this to
-  committed files after a managed host skipped lifecycle scripts.
+  committed files and added a small HAK loader wrapper (the upstream engine
+  itself stays unmodified in `stockfish-19-lite-single.core.js`) after a
+  managed host served `.wasm` with the wrong MIME type.
 - The script also writes `public/engine/engine.json` (package, version,
   licence, flavour, URLs). The `/analysis` page reads that manifest at
   request time, so every version and path shown to the user describes the
@@ -676,7 +678,7 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   full takeback request/cancel/decline/accept flow including persisted
   rollback and `moveSequence` bump — **56/56** checks pass.
 
-## D18 — Ship Stockfish files in the repository and pin wasm MIME type
+## D18 — Ship Stockfish files in the repository and make wasm loading MIME-safe
 
 - **Problem.** The hosted Hostinger build showed the engine as unavailable
   everywhere (analysis and live evaluation). `public/engine/` was
@@ -684,22 +686,36 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   environments that skip lifecycle scripts or deploy only tracked files can
   therefore produce a build with no engine assets. Separately, Stockfish's
   browser worker calls `WebAssembly.instantiateStreaming` with no ArrayBuffer
-  fallback, so a host that serves `.wasm` as `application/octet-stream`
-  makes the worker fail even when the file exists.
-- **Fix.** `public/engine/` (`stockfish-19-lite-single.js`, its `.wasm`,
-  `engine.json`, `Copying.txt`, `SOURCE.md`) is now tracked in git; the
+  fallback, so a host that serves `.wasm` as `text/plain` (Hostinger does)
+  makes the worker fail with `Incorrect response MIME type. Expected
+  'application/wasm'` even when the file exists.
+- **Static files tracked.** `public/engine/` is now tracked in git; the
   ignore rule is removed and D11's generation scripts remain as refresh
   helpers (`npm run engine`, `postinstall`, `predev`, `prebuild`). The files
   still sit side by side under `/engine/` because emscripten resolves the
   `.wasm` relative to the worker URL. GPL-3.0 obligations are unchanged and
   now also travel with the repository.
-- **Headers.** `next.config.ts` explicitly sets `Content-Type:
+- **MIME fallback wrapper.** `scripts/engine-worker-loader.js` is copied to
+  `public/engine/stockfish-19-lite-single.js`; the unmodified Stockfish build
+  is copied beside it as `stockfish-19-lite-single.core.js`. The wrapper runs
+  at the worker URL (so the engine still derives the correct `.wasm` path),
+  temporarily wraps `WebAssembly.instantiateStreaming` to compile via
+  `WebAssembly.instantiate(await response.arrayBuffer())` when the response
+  MIME is not `application/wasm` (and to fall back if streaming fails), then
+  `importScripts` the original engine. The engine bytes themselves are never
+  modified.
+- **Headers.** `next.config.ts` still explicitly sets `Content-Type:
   application/wasm` on `/engine/stockfish-19-lite-single.wasm` and
-  `text/javascript; charset=utf-8` on the worker script, so Next's server
-  never leaves the binary as octet-stream.
+  `text/javascript; charset=utf-8` on the worker entry for hosts that honour
+  Next headers. Hostinger's static layer ignores them (it serves
+  `text/plain` / `application/x-javascript`), which is why the worker wrapper
+  is the actual safety net.
 - **Verification.** `npm run engine-check -- https://your-domain` checks
-  `/engine/engine.json`, the worker script, the `.wasm` (status,
-  `application/wasm`, >1 MB) and both GPL files, exiting non-zero on any
-  failure. After redeploying Hostinger, a 200 / `application/wasm` result
-  means the hosted engine can load; a 404 means the deployment is still on
-  an old build or not serving `public/`.
+  `/engine/engine.json`, the loader script, the unmodified core script, the
+  `.wasm` (HTTP status, >1 MB and the `\0asm` magic bytes, noting whether the
+  MIME allows streaming or needs the wrapper fallback) and both GPL files
+  (6 checks), exiting non-zero on failure.
+  On 2026-12-27 the production Hostinger check found the wasm served as
+  `text/plain` while the real worker failed with the MIME error; the wrapper
+  fallback is the fix for that host. A 404 after redeploy means the deployment
+  is still on an old build or not serving `public/`.

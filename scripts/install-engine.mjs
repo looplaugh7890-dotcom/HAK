@@ -25,7 +25,9 @@ const to = join(root, "public", "engine");
 
 const FLAVOR = "lite-single";
 const JS = `stockfish-19-${FLAVOR}.js`;
+const CORE_JS = `stockfish-19-${FLAVOR}.core.js`;
 const WASM = `stockfish-19-${FLAVOR}.wasm`;
+const LOADER = join(root, "scripts", "engine-worker-loader.js");
 
 if (!existsSync(from)) {
   console.error(
@@ -36,20 +38,34 @@ if (!existsSync(from)) {
 
 mkdirSync(to, { recursive: true });
 
-for (const file of [JS, WASM]) {
-  const source = join(from, "bin", file);
+for (const [sourceName, targetName] of [
+  [JS, CORE_JS],
+  [WASM, WASM],
+]) {
+  const source = join(from, "bin", sourceName);
   if (!existsSync(source)) {
     console.error(`[install-engine] missing ${source}`);
     process.exit(1);
   }
-  const target = join(to, file);
+  const target = join(to, targetName);
   const same =
     existsSync(target) && statSync(target).size === statSync(source).size;
   if (!same) {
     copyFileSync(source, target);
-    console.log(`[install-engine] copied ${file} (${statSync(target).size} bytes)`);
+    console.log(
+      `[install-engine] copied ${targetName} (${statSync(target).size} bytes)`,
+    );
   }
 }
+
+// The public worker entry is HAK's wrapper (D18): it adds a non-streaming
+// WebAssembly fallback for hosts that serve `.wasm` as `text/plain`, while
+// the engine itself stays unmodified in CORE_JS.
+if (!existsSync(LOADER)) {
+  console.error(`[install-engine] missing ${LOADER}`);
+  process.exit(1);
+}
+copyFileSync(LOADER, join(to, JS));
 
 // GPL-3.0 text must ship with the engine.
 copyFileSync(join(from, "Copying.txt"), join(to, "Copying.txt"));

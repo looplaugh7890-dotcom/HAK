@@ -44,10 +44,14 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   `/engine/stockfish-19-lite-single.js` + `.wasm` in the browser. After
   deploying, run `npm run engine-check -- https://your-domain` (or open the
   three `/engine/...` URLs). It verifies the files return 200 and that the
-  `.wasm` has `Content-Type: application/wasm` — the Stockfish worker uses
-  streaming compilation with no fallback, and `next.config.ts` sets that
-  header explicitly (D18). If the files return 404, the host is not serving
-  the repository's `public/` output or is on an older deployment.
+  `.wasm` is a real wasm binary. Hostinger serves `.wasm` as `text/plain`,
+  so the worker entry is HAK's small loader wrapper
+  (`scripts/engine-worker-loader.js`): it matches the MIME requirement and
+  falls back to compiling an ArrayBuffer when streaming is refused, then
+  imports the unmodified Stockfish core (D18). `next.config.ts` also sets
+  `application/wasm` for hosts that honour Next headers. If the files return
+  404, the host is not serving the repository's `public/` output or is on an
+  older deployment.
 - **Environment variables** (set in Hostinger before deploying; `.env.local`
   is git-ignored and not uploaded):
 
@@ -159,7 +163,7 @@ unavailable instead of pretending to connect.
 | `npm run start` | Serve the production build |
 | `npm run lint` | ESLint (Next 16 removed `next lint`) |
 | `npm run engine` | Copy the Stockfish WASM engine into `public/engine/` and write its manifest (also runs on `postinstall` / `predev` / `prebuild`; the generated files are committed so hosts that skip scripts still serve them) |
-| `npm run engine-check -- https://your-domain` | Verify a deployed site serves the engine manifest, worker, wasm with `application/wasm`, and GPL files |
+| `npm run engine-check -- https://your-domain` | Verify a deployed site serves the engine manifest, loader + core scripts, a valid wasm binary (noting its MIME), and GPL files |
 | `node scripts/generate-sounds.mjs` | Regenerate the WAV assets in `public/sounds/` |
 | `node scripts/api-smoke.mjs` | API smoke test for import/dedupe/pagination/ownership/delete — needs the dev server running and `MONGODB_URI` set; it deletes everything it creates |
 | `npm run socket-smoke` | Realtime protocol smoke test (56 checks: guest/signed-in auth, signed socket tickets, seating, moves, rollback, public PGN, takeback requests, ephemeral chat, clocks, resignation, reconnect, cleanup) — needs the socket server running and `.env.local`; it deletes every room it creates |
@@ -205,6 +209,7 @@ src/
   stores/              game-store (chess state), settings-store (persisted)
 server/                socket.ts — standalone Socket.IO room server (D12)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
+                       engine-worker-loader.js (wasm MIME fallback wrapper),
                        generate-sounds.mjs, api-smoke.mjs, socket-smoke.mjs
 docs/                  DECISIONS.md, ROADMAP.md, CLASSIFICATION.md
 public/engine/         Stockfish WASM + licence/source pointers (tracked in

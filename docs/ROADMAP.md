@@ -154,8 +154,9 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
   across multiple socket replicas.
 - **Hosted engine requires the static files**: analysis and live evaluation
   run Stockfish in the browser from `/engine/`; if a host does not serve the
-  committed `public/engine/` files or sends the `.wasm` without
-  `application/wasm`, the engine reports unavailable (verify with
+  committed `public/engine/` files the engine cannot start. Hosts that send
+  `.wasm` without `application/wasm` (Hostinger) are handled by the loader
+  wrapper's ArrayBuffer fallback (verify with
   `npm run engine-check -- https://your-domain`, D18).
 - Imported games belong to the signed-in account, or — before sign-in — to
   an anonymous per-browser owner cookie (D10). Clearing site data without

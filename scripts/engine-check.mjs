@@ -47,25 +47,49 @@ try {
   const type = response.headers.get("content-type") ?? "";
   const text = response.ok ? await response.text() : "";
   check(
-    "worker: engine script is served as JavaScript",
+    "worker: engine loader script is served as JavaScript",
+    response.ok && /javascript/i.test(type) && text.length > 100,
+    `HTTP ${response.status}, ${type}, ${text.length} bytes`,
+  );
+} catch (error) {
+  check("worker: engine loader script is served as JavaScript", false, error.message);
+}
+
+const corePath = scriptPath.replace(/\.js$/i, ".core.js");
+try {
+  const response = await get(corePath);
+  const type = response.headers.get("content-type") ?? "";
+  const text = response.ok ? await response.text() : "";
+  check(
+    "worker: Stockfish core script is served as JavaScript",
     response.ok && /javascript/i.test(type) && text.length > 10_000,
     `HTTP ${response.status}, ${type}, ${text.length} bytes`,
   );
 } catch (error) {
-  check("worker: engine script is served as JavaScript", false, error.message);
+  check("worker: Stockfish core script is served as JavaScript", false, error.message);
 }
 
 try {
   const response = await get(wasmPath);
   const type = (response.headers.get("content-type") ?? "").toLowerCase();
-  const bytes = response.ok ? (await response.arrayBuffer()).byteLength : 0;
+  const body = response.ok ? new Uint8Array(await response.arrayBuffer()) : new Uint8Array();
+  const hasWasmMagic =
+    body.length >= 4 &&
+    body[0] === 0x00 &&
+    body[1] === 0x61 &&
+    body[2] === 0x73 &&
+    body[3] === 0x6d;
+  const streamingReady = type.startsWith("application/wasm");
+  const mimeNote = streamingReady
+    ? type
+    : `${type || "no content-type"} — worker uses its ArrayBuffer fallback`;
   check(
-    "wasm: engine binary is served with application/wasm",
-    response.ok && type.startsWith("application/wasm") && bytes > 1_000_000,
-    `HTTP ${response.status}, ${type || "no content-type"}, ${bytes} bytes`,
+    "wasm: engine binary is served and the worker can compile it",
+    response.ok && hasWasmMagic && body.length > 1_000_000,
+    `HTTP ${response.status}, ${body.length} bytes, ${mimeNote}`,
   );
 } catch (error) {
-  check("wasm: engine binary is served with application/wasm", false, error.message);
+  check("wasm: engine binary is served and the worker can compile it", false, error.message);
 }
 
 for (const path of ["/engine/Copying.txt", "/engine/SOURCE.md"]) {
