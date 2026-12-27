@@ -11,6 +11,7 @@
     "predev": "node scripts/install-engine.mjs",
     "prebuild": "node scripts/install-engine.mjs",
     "engine": "node scripts/install-engine.mjs",
+    "engine-check": "node scripts/engine-check.mjs",
     "socket": "node --env-file=.env.local --import tsx server/socket.ts",
     "socket:start": "node --import tsx server/socket.ts",
     "api-smoke": "node scripts/api-smoke.mjs",

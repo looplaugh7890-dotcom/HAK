@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHAT_MAX_LENGTH } from "@/lib/multiplayer/protocol";
 import { TIME_CONTROLS } from "@/lib/multiplayer/timeControls";
 
 /**
@@ -54,6 +55,27 @@ export const evalConsentSchema = z.object({
 });
 
 export type EvalConsentPayload = z.infer<typeof evalConsentSchema>;
+
+/** `game:takeback-response` — accept or decline the pending request. */
+export const takebackResponseSchema = z.object({
+  accept: z.boolean(),
+});
+
+export type TakebackResponsePayload = z.infer<typeof takebackResponseSchema>;
+
+/**
+ * `game:chat` — trimmed plain text, 1..280 characters. The socket server
+ * re-validates every message; the browser never bypasses this schema.
+ */
+export const chatMessageSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(1, "Write a message first.")
+    .max(CHAT_MAX_LENGTH, `Messages are limited to ${CHAT_MAX_LENGTH} characters.`),
+});
+
+export type ChatMessageInput = z.infer<typeof chatMessageSchema>;
 
 /** Flatten Zod issues into `{ path, message }` pairs for API responses. */
 export function formatIssues(

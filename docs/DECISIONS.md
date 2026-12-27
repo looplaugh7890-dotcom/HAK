@@ -240,8 +240,9 @@ deliberate temporary state, not a design for accounts.
   to `public/engine/` by `scripts/install-engine.mjs` (`npm run engine`,
   wired into `postinstall`/`predev`/`prebuild`). The `.wasm` must sit next to
   the worker script because emscripten resolves it relative to the worker
-  URL — bundling it would break the path, so the files are static assets,
-  git-ignored, and regenerated rather than committed.
+  URL — bundling it would break the path, so the files are static assets.
+  They were initially git-ignored and regenerated; D18 changed this to
+  committed files after a managed host skipped lifecycle scripts.
 - The script also writes `public/engine/engine.json` (package, version,
   licence, flavour, URLs). The `/analysis` page reads that manifest at
   request time, so every version and path shown to the user describes the
@@ -524,6 +525,9 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
 
 ## D16 — Cross-domain socket tickets and Render free socket hosting
 
+> Historical note: D16's Render recommendation was superseded by D17's
+> Railway Free setup; the signed-ticket mechanism itself is unchanged.
+
 - **Split hosting.** Hostinger Web Apps hosts the Next.js web app and blocks
   inbound WebSockets, so only `server/socket.ts` runs on a free Render Web
   Service. The web app points at it with
@@ -562,7 +566,140 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   after 15 minutes without HTTP/WS traffic, ~1 minute cold start, 750
   instance hours per workspace per month. Active rooms keep it awake; if it
   slept, the first connection reconnects with a fresh ticket.
-- **Tests.** 5 ticket unit tests (`tests/socket-ticket.test.ts`; `npm test` =
-  52 passing) and 4 ticket checks in `scripts/socket-smoke.mjs` (42 live
-  checks), including a cookie-free host connection using the API-issued
-  ticket — the exact Hostinger + Render path.
+- **Tests.** 5 ticket unit tests (`tests/socket-ticket.test.ts`) and 4 ticket
+  checks in `scripts/socket-smoke.mjs`, including a cookie-free host
+  connection using the API-issued ticket — the exact cross-domain path.
+  (Current totals after D17/D18: `npm test` = 64 passing; `socket-smoke` =
+  56 live checks.)
+
+## D17 — Railway Free socket hosting and multiplayer room extras
+
+### Railway Free replaces Render
+
+- **Why.** Render required card verification before deploying even on its
+  free tier; Railway's trial does not. The web app stays on Hostinger Web
+  Apps and only `server/socket.ts` runs on Railway.
+- **Setup.** Deploy from `looplaugh7890-dotcom/HAK` branch `main`; Custom
+  Build Command `npm ci`; Custom Start Command `npm run socket:start`;
+  Healthcheck Path `/healthz`. Set `MONGODB_URI`, `AUTH_SECRET` (same value
+  as Hostinger) and `AUTH_URL` (public Hostinger URL, no trailing slash).
+  Do **not** set `PORT`, `SOCKET_PORT` or `NEXT_PUBLIC_SOCKET_URL` on
+  Railway: it injects `PORT`, and the server already binds `0.0.0.0`.
+  Generate the public domain under Networking and point Hostinger's
+  `NEXT_PUBLIC_SOCKET_URL` at `https://<service>.up.railway.app`, then
+  redeploy Hostinger because the value is inlined at build time.
+- **Limits.** Trial: 30 days with a one-time $5 credit and no idle sleep.
+  Free plan: $5 usage credit each month, no card; a service sleeps after
+  5–10 minutes without outbound traffic and wakes on the next request.
+  Active WebSocket connections keep it awake; the client fetches a fresh
+  signed ticket on every connect/reconnect (D16), so a cold start is
+  transparent. The trial service must be switched to the Free plan before
+  the 30 days end or credit runs out.
+
+### Public PGN for every room member
+
+- `PublicGameState` now carries `pgn: string`, built server-side by
+  `gamePgn(live)` in `src/lib/multiplayer/gameState.ts`: a fresh
+  `Chess(initialFen)` replays the stored SANs and sets `Event "HAK
+  multiplayer"`, `Site "HAK (Horse and King)"`, `White`, `Black`
+  (`"Waiting for opponent"` when unseated), `Result` (`live.result ?? "*"`),
+  plus `SetUp`/`FEN` for custom starts. The live rules engine is never given
+  presentation headers.
+- Both REST `GET /api/multiplayer/[roomId]` and the socket `game:state`
+  include it. The room's **Copy PGN** button writes `state.pgn` to the
+  clipboard, so signed-in players, guests and unseated spectators can all
+  copy a real PGN without an account; it is disabled while there are no
+  moves. No client-side PGN string assembly is involved.
+
+### Takeback requests
+
+- New client events: `game:takeback-request`, `game:takeback-response
+  { accept: boolean }`, `game:takeback-cancel`. Server broadcasts
+  `game:takeback { status: "requested" | "accepted" | "declined" |
+  "cancelled", requester, plies?, reason? }`. Cancel reasons are
+  `"cancelled" | "moved" | "disconnected" | "finished" | "timeout"`.
+- Only seated players during an active game may ask (`NotSeated`,
+  `NotActive`); there is at most one pending request per room
+  (`TakebackPending`), and the opponent cannot answer their own request
+  (`OwnTakebackRequest`); only the requester can cancel (`NotYourTakeback`).
+  Malformed answers use `InvalidTakeback`, missing requests
+  `NoTakebackPending`; impossible rollbacks use `NoTakeback`.
+- Plies rolled back: 1 when it is the requester's opponent's turn (the
+  requester just moved), 2 when it is the requester's own turn (their last
+  move plus the opponent's reply; refused if fewer than 2 plies exist).
+- On accept the server first settles the clock (`tickClock`); if the active
+  side has flagged, the game finishes on time, the pending request is
+  cleared and the responder receives `Flagged`, so a takeback can never
+  revive a game that already ended. Otherwise `applyTakeback` rebuilds the
+  board from the initial FEN and the kept SANs, bumps `moveSequence` (stale
+  client moves are rejected), gives the clock to the requester
+  (`activeColor = requester`, `startedAt = now`) for timed games, and keeps
+  unlimited games with `activeColor: null, startedAt: null`.
+- Persist-before-broadcast still holds: the rolled-back state is written
+  before `game:state` and `game:takeback { status: "accepted" }` are sent.
+  A pending request is cleared on any successful move (`moved`/`finished`),
+  resignation (`finished`), timeout sweep (`timeout`), or when all sockets of
+  a seated colour disconnect (`disconnected`). A decline only clears memory
+  and broadcasts `declined` — the position is untouched and nothing is
+  persisted. Reconnecting sockets are re-sent the pending `requested` event
+  after state/chat history.
+- Pending requests are runtime-only (no schema change); a socket restart
+  drops them, which is safe because no position changed.
+
+### Ephemeral room chat
+
+- Shared wire types/constants live in `src/lib/multiplayer/protocol.ts`.
+  Client emits `game:chat { text }`; the server validates with
+  `chatMessageSchema` (trimmed plain text, 1–280 characters) and broadcasts
+  `game:chat { id: randomUUID(), from: { color: "w" | "b" | null, name },
+  text, at }`. Refusals go only to the sender as `game:chat-error { code:
+  "InvalidChat" | "ChatRateLimited", message }` — never `game:error` — so a
+  bad message can never affect game state.
+- Seated players are named from `whiteName`/`blackName`; spectators use
+  the handshake display name when present, otherwise `"Guest"`, with colour
+  `null`. Guests and spectators can chat; the UI renders text as plain text
+  (never HTML), caps the input at 280 characters and auto-scrolls.
+- The server keeps the last `CHAT_HISTORY_LIMIT = 50` messages per room in
+  memory and sends `game:chat-history` to each newly connected socket.
+  Per-socket rate limit is `CHAT_RATE_LIMIT_MS = 500`. There is no database
+  persistence, cross-instance sharing, moderation or reporting — chat
+  disappears on room eviction or server restart and is labelled as such in
+  the room UI.
+
+### Tests
+
+- `tests/multiplayer-extras.test.ts` adds 12 unit tests (3 public PGN,
+  6 takeback rules/clock handover, 3 validation) — `npm test` is 64 passing.
+- `scripts/socket-smoke.mjs` adds live checks for public PGN before/after
+  finish, spectator takeback refusal, spectator and seated chat (trimming,
+  honest labels, invalid/overlong/flood refusals, history replay), and the
+  full takeback request/cancel/decline/accept flow including persisted
+  rollback and `moveSequence` bump — **56/56** checks pass.
+
+## D18 — Ship Stockfish files in the repository and pin wasm MIME type
+
+- **Problem.** The hosted Hostinger build showed the engine as unavailable
+  everywhere (analysis and live evaluation). `public/engine/` was
+  git-ignored and only generated by `postinstall`/`prebuild`; managed build
+  environments that skip lifecycle scripts or deploy only tracked files can
+  therefore produce a build with no engine assets. Separately, Stockfish's
+  browser worker calls `WebAssembly.instantiateStreaming` with no ArrayBuffer
+  fallback, so a host that serves `.wasm` as `application/octet-stream`
+  makes the worker fail even when the file exists.
+- **Fix.** `public/engine/` (`stockfish-19-lite-single.js`, its `.wasm`,
+  `engine.json`, `Copying.txt`, `SOURCE.md`) is now tracked in git; the
+  ignore rule is removed and D11's generation scripts remain as refresh
+  helpers (`npm run engine`, `postinstall`, `predev`, `prebuild`). The files
+  still sit side by side under `/engine/` because emscripten resolves the
+  `.wasm` relative to the worker URL. GPL-3.0 obligations are unchanged and
+  now also travel with the repository.
+- **Headers.** `next.config.ts` explicitly sets `Content-Type:
+  application/wasm` on `/engine/stockfish-19-lite-single.wasm` and
+  `text/javascript; charset=utf-8` on the worker script, so Next's server
+  never leaves the binary as octet-stream.
+- **Verification.** `npm run engine-check -- https://your-domain` checks
+  `/engine/engine.json`, the worker script, the `.wasm` (status,
+  `application/wasm`, >1 MB) and both GPL files, exiting non-zero on any
+  failure. After redeploying Hostinger, a 200 / `application/wasm` result
+  means the hosted engine can load; a 404 means the deployment is still on
+  an old build or not serving `public/`.

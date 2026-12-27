@@ -17,10 +17,9 @@
 /.next/
 /out/
 
-# generated engine files (copied from node_modules/stockfish by scripts/install-engine.mjs)
-/public/engine/
-
 # production
+# Note: public/engine/ is intentionally tracked (see D18) so hosts that skip
+# lifecycle scripts still serve the Stockfish files.
 /build
 
 # misc

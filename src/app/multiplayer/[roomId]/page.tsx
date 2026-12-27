@@ -10,6 +10,8 @@ import {
   Copy,
   Flag,
   RefreshCw,
+  RotateCcw,
+  Send,
   TriangleAlert,
   Users,
 } from "lucide-react";
@@ -153,6 +155,9 @@ export default function RoomPage() {
   const joinEmittedRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [pgnCopied, setPgnCopied] = useState(false);
+  const [chatText, setChatText] = useState("");
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
   // A guest arriving with a stored name takes the seat automatically —
   // joining itself is a socket event (`game:join`), never a REST call.
@@ -166,6 +171,14 @@ export default function RoomPage() {
     joinEmittedRef.current = true;
     join(stored);
   }, [spectatorWaiting, roomId, join]);
+
+  // Follow the newest chat message inside the chat box.
+  const messages = room.messages;
+  useEffect(() => {
+    if (messages.length > 0) {
+      chatEndRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [messages]);
 
   if (room.fatal) {
     return (
@@ -288,6 +301,46 @@ export default function RoomPage() {
     }
   };
 
+  // The server includes a real PGN (headers + legal movetext) in every state
+  // snapshot, so anyone in the room — guest or spectator included — can copy
+  // it without an account.
+  const copyPgn = async () => {
+    if (state.sans.length === 0) {
+      toast.info("No moves to copy yet.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(state.pgn);
+      setPgnCopied(true);
+      toast.success("PGN copied to clipboard");
+      window.setTimeout(() => setPgnCopied(false), 2000);
+    } catch {
+      toast.error("Copying failed — your browser blocked clipboard access.");
+    }
+  };
+
+  const submitChat = (event: React.FormEvent) => {
+    event.preventDefault();
+    const text = chatText.trim();
+    if (!text) return;
+    room.sendChat(text);
+    setChatText("");
+  };
+
+  const takeback = room.takeback;
+  // Takeback math mirrors the server: 2 plies when it is your own turn
+  // (your last move + the reply), 1 ply when your opponent is to move.
+  const takebackPliesNeeded: number =
+    myColor === null ? 0 : state.turn === myColor ? 2 : 1;
+  const canRequestTakeback =
+    active &&
+    myColor !== null &&
+    takeback === null &&
+    state.sans.length >= takebackPliesNeeded;
+  const opponentName = myColor === "w" ? blackName : whiteName;
+  const takebackAsk =
+    takeback?.plies === 2 ? "the last move and reply" : "their last move";
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 pt-4 pb-3">
       <header className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -325,6 +378,26 @@ export default function RoomPage() {
             Watching
           </Badge>
         ) : null}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={copyPgn}
+          disabled={state.sans.length === 0}
+          aria-label="Copy game as PGN"
+          title={
+            state.sans.length === 0
+              ? "No moves to copy yet"
+              : "Copy the full PGN with player names and result — no account needed"
+          }
+          className="ml-auto gap-1.5"
+        >
+          {pgnCopied ? (
+            <Check className="size-3.5" aria-hidden="true" />
+          ) : (
+            <Copy className="size-3.5" aria-hidden="true" />
+          )}
+          {pgnCopied ? "Copied" : "Copy PGN"}
+        </Button>
       </header>
 
       {room.status === "reconnecting" ? (
@@ -546,37 +619,182 @@ export default function RoomPage() {
           />
 
           {myColor !== null && active ? (
-            confirmResign ? (
-              <div className="flex gap-2">
+            <div className="space-y-2">
+              {takeback ? (
+                takeback.requester === myColor ? (
+                  <div
+                    className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs"
+                    role="status"
+                  >
+                    <p className="text-foreground">
+                      Takeback requested — waiting for {opponentName} to
+                      answer.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2"
+                      onClick={room.cancelTakeback}
+                    >
+                      Cancel request
+                    </Button>
+                  </div>
+                ) : (
+                  <div
+                    className="rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-xs"
+                    role="status"
+                  >
+                    <p className="text-foreground">
+                      {opponentName} asks to take back {takebackAsk}.
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <Button
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => room.respondTakeback(true)}
+                      >
+                        Accept
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => room.respondTakeback(false)}
+                      >
+                        Decline
+                      </Button>
+                    </div>
+                  </div>
+                )
+              ) : (
                 <Button
                   variant="outline"
-                  className="flex-1"
-                  onClick={() => setConfirmResign(false)}
+                  className="w-full"
+                  onClick={room.requestTakeback}
+                  disabled={!canRequestTakeback}
+                  title={
+                    canRequestTakeback
+                      ? `Ask ${opponentName} to take back ${
+                          takebackPliesNeeded === 2
+                            ? "the last move and reply"
+                            : "your last move"
+                        }`
+                      : "There are not enough moves to take back yet"
+                  }
                 >
-                  Keep playing
+                  <RotateCcw className="mr-2 size-4" aria-hidden="true" />
+                  Request takeback
                 </Button>
+              )}
+
+              {confirmResign ? (
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => setConfirmResign(false)}
+                  >
+                    Keep playing
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    className="flex-1"
+                    onClick={() => {
+                      setConfirmResign(false);
+                      room.resign();
+                    }}
+                  >
+                    Confirm resign
+                  </Button>
+                </div>
+              ) : (
                 <Button
-                  variant="destructive"
-                  className="flex-1"
-                  onClick={() => {
-                    setConfirmResign(false);
-                    room.resign();
-                  }}
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setConfirmResign(true)}
                 >
-                  Confirm resign
+                  <Flag className="mr-2 size-4" aria-hidden="true" />
+                  Resign
                 </Button>
-              </div>
-            ) : (
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => setConfirmResign(true)}
-              >
-                <Flag className="mr-2 size-4" aria-hidden="true" />
-                Resign
-              </Button>
-            )
+              )}
+            </div>
           ) : null}
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium">Room chat</CardTitle>
+              <CardDescription>
+                Plain-text messages for everyone in the room — guests and
+                spectators included. Kept in memory only, never saved.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div
+                className="scrollbar-thin h-36 overflow-y-auto rounded-lg border border-border bg-surface"
+                role="log"
+                aria-label="Room chat messages"
+                aria-live="polite"
+              >
+                {messages.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-muted-foreground">
+                    No messages yet. Say hello.
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border/60">
+                    {messages.map((message) => (
+                      <li
+                        key={message.id}
+                        className="px-2.5 py-1.5 text-sm leading-snug"
+                      >
+                        <span
+                          className={
+                            message.from.color === "w"
+                              ? "mr-1.5 font-medium text-foreground"
+                              : message.from.color === "b"
+                                ? "mr-1.5 font-medium text-primary"
+                                : "mr-1.5 font-medium text-muted-foreground"
+                          }
+                        >
+                          {message.from.name}
+                          {message.from.color === null ? " (spectator)" : ""}
+                        </span>
+                        <span className="break-words whitespace-pre-wrap">
+                          {message.text}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+              <form onSubmit={submitChat} className="flex items-center gap-2">
+                <Input
+                  value={chatText}
+                  onChange={(event) => setChatText(event.target.value)}
+                  placeholder={
+                    room.status === "connected"
+                      ? "Message the room…"
+                      : "Reconnecting…"
+                  }
+                  aria-label="Chat message"
+                  maxLength={280}
+                  autoComplete="off"
+                  disabled={room.status !== "connected"}
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  variant="outline"
+                  disabled={
+                    room.status !== "connected" || chatText.trim().length === 0
+                  }
+                  aria-label="Send chat message"
+                >
+                  <Send className="size-4" aria-hidden="true" />
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
         </aside>
       </div>
     </div>

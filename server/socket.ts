@@ -28,6 +28,7 @@
  */
 
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 import { Server, type Socket } from "socket.io";
 import { decode } from "next-auth/jwt";
 import { connectDB, isDatabaseConfigured } from "@/lib/mongodb";
@@ -39,20 +40,32 @@ import {
 } from "@/lib/api/multiplayer";
 import { verifySocketTicket } from "@/lib/multiplayer/socketTicket";
 import {
+  CHAT_HISTORY_LIMIT,
+  CHAT_RATE_LIMIT_MS,
+  type ChatErrorPayload,
+  type ChatMessage,
+  type TakebackCancelReason,
+  type TakebackEvent,
+} from "@/lib/multiplayer/protocol";
+import {
+  applyTakeback,
   applyMove,
   finishByResignation,
   finishFromChess,
   finishOnTime,
   loadFromDoc,
+  takebackPliesFor,
   tickClock,
   toPublicState,
   type LiveGame,
   type MoveColor,
 } from "@/lib/multiplayer/gameState";
 import {
+  chatMessageSchema,
   displayNameSchema,
   evalConsentSchema,
   movePayloadSchema,
+  takebackResponseSchema,
 } from "@/lib/validation/multiplayer";
 
 // ---------------------------------------------------------------------------
@@ -89,6 +102,11 @@ const OWNER_ID_PATTERN =
 // In-memory room registry
 // ---------------------------------------------------------------------------
 
+interface PendingTakeback {
+  requester: MoveColor;
+  plies: number;
+}
+
 interface Room {
   live: LiveGame;
   /** Sockets currently seated per colour (a colour may have several tabs). */
@@ -97,6 +115,10 @@ interface Room {
   socketCount: number;
   /** Epoch ms when the room became empty; null while someone is present. */
   emptySince: number | null;
+  /** At most one pending takeback request per room (runtime only). */
+  takeback: PendingTakeback | null;
+  /** Ephemeral chat history, last CHAT_HISTORY_LIMIT messages (runtime only). */
+  chat: ChatMessage[];
 }
 
 const rooms = new Map<string, Room>();
@@ -156,6 +178,32 @@ function reject(socket: Socket, room: Room | undefined, message: string, code: s
     message,
     state: room ? toPublicState(room.live) : null,
   });
+}
+
+/** `game:takeback` goes to everyone in the room (players and spectators). */
+function emitTakeback(room: Room, io: Server, event: TakebackEvent): void {
+  io.to(room.live.roomId).emit("game:takeback", event);
+}
+
+/**
+ * Drop a pending takeback request and tell the room why it went away.
+ * Returns false when there was nothing pending.
+ */
+function clearTakeback(
+  room: Room,
+  io: Server,
+  reason: TakebackCancelReason,
+): boolean {
+  const pending = room.takeback;
+  if (!pending) return false;
+  room.takeback = null;
+  emitTakeback(room, io, {
+    status: "cancelled",
+    requester: pending.requester,
+    plies: pending.plies,
+    reason,
+  });
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -322,6 +370,7 @@ function handleMove(socket: Socket, room: Room, io: Server, payload: unknown): P
       finishOnTime(live, flagged, now);
       await persist(live);
       broadcast(room, io);
+      clearTakeback(room, io, "timeout");
       return;
     }
 
@@ -340,11 +389,14 @@ function handleMove(socket: Socket, room: Room, io: Server, payload: unknown): P
       return;
     }
 
-    if (live.chess.isGameOver()) {
+    const gameOver = live.chess.isGameOver();
+    if (gameOver) {
       finishFromChess(live, now);
     }
     await persist(live);
     broadcast(room, io);
+    // A move answers any pending takeback by making it moot.
+    clearTakeback(room, io, gameOver ? "finished" : "moved");
   });
 }
 
@@ -363,6 +415,7 @@ function handleResign(socket: Socket, room: Room, io: Server): Promise<void> {
     finishByResignation(live, color, Date.now());
     await persist(live);
     broadcast(room, io);
+    clearTakeback(room, io, "finished");
   });
 }
 
@@ -382,6 +435,225 @@ function handleEvalConsent(socket: Socket, room: Room, io: Server, payload: unkn
     live.liveEvaluationConsent[color] = parsed.data.enabled;
     await persist(live);
     broadcast(room, io);
+  });
+}
+
+function handleTakebackRequest(
+  socket: Socket,
+  room: Room,
+  io: Server,
+): Promise<void> {
+  return enqueue(room.live.roomId, async () => {
+    const live = room.live;
+    const color = socket.data.color as MoveColor | null;
+    if (!color) {
+      reject(socket, room, "Spectators cannot request a takeback.", "NotSeated");
+      return;
+    }
+    if (live.status !== "active") {
+      reject(
+        socket,
+        room,
+        "Takebacks are only available while the game is live.",
+        "NotActive",
+      );
+      return;
+    }
+    if (room.takeback) {
+      reject(
+        socket,
+        room,
+        "A takeback request is already waiting for an answer.",
+        "TakebackPending",
+      );
+      return;
+    }
+    const plies = takebackPliesFor(live, color);
+    if (plies === null) {
+      reject(
+        socket,
+        room,
+        "There are not enough moves to take back yet.",
+        "NoTakeback",
+      );
+      return;
+    }
+    room.takeback = { requester: color, plies };
+    emitTakeback(room, io, { status: "requested", requester: color, plies });
+  });
+}
+
+function handleTakebackResponse(
+  socket: Socket,
+  room: Room,
+  io: Server,
+  payload: unknown,
+): Promise<void> {
+  return enqueue(room.live.roomId, async () => {
+    const live = room.live;
+    const parsed = takebackResponseSchema.safeParse(payload);
+    if (!parsed.success) {
+      reject(socket, room, "That takeback answer is malformed.", "InvalidTakeback");
+      return;
+    }
+    const color = socket.data.color as MoveColor | null;
+    if (!color) {
+      reject(socket, room, "Spectators cannot answer takeback requests.", "NotSeated");
+      return;
+    }
+    if (live.status !== "active") {
+      reject(socket, room, "This game is already over.", "NotActive");
+      return;
+    }
+    const pending = room.takeback;
+    if (!pending) {
+      reject(socket, room, "There is no takeback request to answer.", "NoTakebackPending");
+      return;
+    }
+    if (pending.requester === color) {
+      reject(
+        socket,
+        room,
+        "Wait for your opponent to answer your own request.",
+        "OwnTakebackRequest",
+      );
+      return;
+    }
+
+    if (!parsed.data.accept) {
+      room.takeback = null;
+      emitTakeback(room, io, {
+        status: "declined",
+        requester: pending.requester,
+        plies: pending.plies,
+      });
+      return;
+    }
+
+    const now = Date.now();
+    // The clock keeps running while the request is pending. Settle it first:
+    // if anyone's flag fell, the game is over and no takeback can happen.
+    if (tickClock(live, now)) {
+      const flagged = live.clock.activeColor ?? color;
+      finishOnTime(live, flagged, now);
+      room.takeback = null;
+      await persist(live);
+      broadcast(room, io);
+      emitTakeback(room, io, {
+        status: "cancelled",
+        requester: pending.requester,
+        plies: pending.plies,
+        reason: "timeout",
+      });
+      reject(socket, room, "The clock ran out before the takeback was accepted.", "Flagged");
+      return;
+    }
+
+    const plies = applyTakeback(live, pending.requester, now);
+    room.takeback = null;
+    if (plies === null) {
+      reject(socket, room, "That takeback is no longer possible.", "NoTakeback");
+      return;
+    }
+    await persist(live);
+    broadcast(room, io);
+    emitTakeback(room, io, {
+      status: "accepted",
+      requester: pending.requester,
+      plies,
+    });
+  });
+}
+
+function handleTakebackCancel(
+  socket: Socket,
+  room: Room,
+  io: Server,
+): Promise<void> {
+  return enqueue(room.live.roomId, async () => {
+    const color = socket.data.color as MoveColor | null;
+    if (!color) {
+      reject(socket, room, "Spectators cannot cancel takeback requests.", "NotSeated");
+      return;
+    }
+    const pending = room.takeback;
+    if (!pending) {
+      reject(socket, room, "There is no takeback request to cancel.", "NoTakebackPending");
+      return;
+    }
+    if (pending.requester !== color) {
+      reject(
+        socket,
+        room,
+        "Only the player who requested the takeback can cancel it.",
+        "NotYourTakeback",
+      );
+      return;
+    }
+    room.takeback = null;
+    emitTakeback(room, io, {
+      status: "cancelled",
+      requester: pending.requester,
+      plies: pending.plies,
+      reason: "cancelled",
+    });
+  });
+}
+
+function chatError(socket: Socket, payload: ChatErrorPayload): void {
+  socket.emit("game:chat-error", payload);
+}
+
+function handleChat(
+  socket: Socket,
+  room: Room,
+  io: Server,
+  payload: unknown,
+): Promise<void> {
+  return enqueue(room.live.roomId, async () => {
+    const parsed = chatMessageSchema.safeParse(payload);
+    if (!parsed.success) {
+      chatError(socket, {
+        code: "InvalidChat",
+        message: parsed.error.issues[0]?.message ?? "That message is not valid.",
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const lastAt =
+      typeof socket.data.lastChatAt === "number" ? socket.data.lastChatAt : 0;
+    if (now - lastAt < CHAT_RATE_LIMIT_MS) {
+      chatError(socket, {
+        code: "ChatRateLimited",
+        message: "You are sending messages too quickly — slow down a moment.",
+      });
+      return;
+    }
+    socket.data.lastChatAt = now;
+
+    const live = room.live;
+    const color = (socket.data.color as MoveColor | null) ?? null;
+    const handshake = socket.data.handshake as Handshake | undefined;
+    const seatedName =
+      color === "w"
+        ? live.whiteName
+        : color === "b"
+          ? (live.blackName ?? "Guest")
+          : null;
+    const name = (seatedName ?? handshake?.userName?.trim() ?? "") || "Guest";
+
+    const message: ChatMessage = {
+      id: randomUUID(),
+      from: { color, name: name.slice(0, 32) },
+      text: parsed.data.text,
+      at: now,
+    };
+    room.chat.push(message);
+    if (room.chat.length > CHAT_HISTORY_LIMIT) {
+      room.chat.splice(0, room.chat.length - CHAT_HISTORY_LIMIT);
+    }
+    io.to(live.roomId).emit("game:chat", message);
   });
 }
 
@@ -578,6 +850,11 @@ async function main(): Promise<void> {
           await persist(current.live);
         }
         broadcast(current, io);
+        // A seated side going fully offline leaves a pending takeback
+        // unanswerable; withdraw it instead of letting it linger.
+        if (color && current.seated[color].size === 0) {
+          clearTakeback(current, io, "disconnected");
+        }
       });
     });
 
@@ -607,6 +884,22 @@ async function main(): Promise<void> {
 
     socket.on("game:eval-consent", (payload: unknown) => {
       dispatch((current) => handleEvalConsent(socket, current, io, payload));
+    });
+
+    socket.on("game:takeback-request", () => {
+      dispatch((current) => handleTakebackRequest(socket, current, io));
+    });
+
+    socket.on("game:takeback-response", (payload: unknown) => {
+      dispatch((current) => handleTakebackResponse(socket, current, io, payload));
+    });
+
+    socket.on("game:takeback-cancel", () => {
+      dispatch((current) => handleTakebackCancel(socket, current, io));
+    });
+
+    socket.on("game:chat", (payload: unknown) => {
+      dispatch((current) => handleChat(socket, current, io, payload));
     });
 
     socket.on("game:sync", () => {
@@ -674,6 +967,8 @@ async function main(): Promise<void> {
           seated: { w: new Set(), b: new Set() },
           socketCount: 0,
           emptySince: null,
+          takeback: null,
+          chat: [],
         };
         rooms.set(roomId, existing);
       }
@@ -708,6 +1003,16 @@ async function main(): Promise<void> {
         spectator: color === null,
       });
       socket.emit("game:state", toPublicState(existing.live));
+      // Chat is memory-only: a new socket replays what this room has seen
+      // since it loaded, and nothing survives an eviction or restart.
+      socket.emit("game:chat-history", existing.chat);
+      if (existing.takeback) {
+        socket.emit("game:takeback", {
+          status: "requested",
+          requester: existing.takeback.requester,
+          plies: existing.takeback.plies,
+        } satisfies TakebackEvent);
+      }
       /*
        * A seated socket coming online must reach the other side too:
        * disconnects are broadcast (so the opponent sees the drop), so
@@ -760,6 +1065,7 @@ async function main(): Promise<void> {
           finishOnTime(currentLive, active, now);
           await persist(currentLive);
           broadcast(current, io);
+          clearTakeback(current, io, "timeout");
         }
 
         if (current.socketCount === 0) {

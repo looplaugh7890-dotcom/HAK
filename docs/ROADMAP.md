@@ -105,16 +105,24 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - [ ] Auth rate limiting — **todo** (documented gap below)
 - [x] Cross-domain socket authentication (D16): short-lived signed socket
       tickets from the web app let the web and Socket.IO server live on
-      different domains (Hostinger Web Apps web + Render free socket)
+      different domains (Hostinger Web Apps web + Railway Free socket)
+- [x] Room extras (D17): Copy PGN for any room member (guests and spectators
+      included), takeback request/accept/decline/cancel between seated
+      players with authoritative rollback and clock handover, ephemeral
+      room chat (plain text, 280 chars, last 50 replayed, in memory only)
 
 ## Phase 6 — Polish · **todo**
 
 - [ ] Custom piece-set upload (ZIP) — labelled Phase 6 in Board Studio today
 - [ ] Tablet/mobile layout pass against the acceptance criteria
 - [ ] Accessibility pass: focus order, ARIA on the board, reduced motion
-- [ ] Deployment: Hostinger Web Apps (web) + Render free Web Service
+- [x] Deployment engine assets: Stockfish files committed under
+      `public/engine/` and served with `application/wasm` (D18), so hosted
+      builds do not depend on lifecycle scripts
+- [ ] Production deployment: Hostinger Web Apps (web) + Railway Free
       (Socket.IO), real env vars in both dashboards, `.env.example` kept as
-      the documented template
+      the documented template — setup documented and verified locally; the
+      live service is switched to Railway Free after its trial
 
 ---
 
@@ -134,11 +142,21 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
   the lobby says so; there is no rotation endpoint either.
 - **Cross-site cookies**: session cookies are `SameSite=Lax`, so they are
   only sent to the web app's own origin. Live multiplayer across hosts
-  (Hostinger web + Render socket) therefore uses short-lived signed socket
+  (Hostinger web + Railway socket) therefore uses short-lived signed socket
   tickets fetched by the web app itself (D16) rather than cookies; tickets
   expire after 5 minutes and are bound to one room, and the client fetches a
   fresh one on every connect/reconnect. Both hosts must share `AUTH_SECRET`
   and point `AUTH_URL` at the web origin for CORS.
+- **Room chat and takeback are runtime-only**: chat history (last 50
+  messages) and pending takeback requests live in the single socket
+  process's memory, with no database persistence, moderation or reporting.
+  They vanish on room eviction or a socket restart, and would not be shared
+  across multiple socket replicas.
+- **Hosted engine requires the static files**: analysis and live evaluation
+  run Stockfish in the browser from `/engine/`; if a host does not serve the
+  committed `public/engine/` files or sends the `.wasm` without
+  `application/wasm`, the engine reports unavailable (verify with
+  `npm run engine-check -- https://your-domain`, D18).
 - Imported games belong to the signed-in account, or — before sign-in — to
   an anonymous per-browser owner cookie (D10). Clearing site data without
   signing in makes the library look empty; that is stated on `/import`.

@@ -1,0 +1,10 @@
+{
+  "package": "stockfish",
+  "version": "19.0.2",
+  "licence": "GPL-3.0",
+  "flavor": "lite-single",
+  "script": "/engine/stockfish-19-lite-single.js",
+  "wasm": "/engine/stockfish-19-lite-single.wasm",
+  "licenceFile": "/engine/Copying.txt",
+  "sourceFile": "/engine/SOURCE.md"
+}

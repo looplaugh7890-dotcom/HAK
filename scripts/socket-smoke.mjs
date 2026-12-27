@@ -11,7 +11,7 @@
  * are created over REST, and every move, rejection and lifecycle event
  * flows through the live protocol.
  *
- * Coverage (42 checks):
+ * Coverage:
  *   - REST: create/list/read authorization, invite-token preview, foreign
  *     token refusal, and the guarantee that wire payloads carry no account
  *     ids or invitation-token hashes.
@@ -25,6 +25,15 @@
  *   - Moves: legality, turn order, stale sequences, spectator refusal, the
  *     durable-before-broadcast write, and that every rejection carries the
  *     authoritative rollback state.
+ *   - Public PGN: every state snapshot carries a real PGN with White, Black
+ *     and Result headers (the same bytes REST returns), and the result
+ *     updates when the game ends — so anyone in the room can copy it.
+ *   - Takeback (D17): request/decline/cancel/accept between seated players,
+ *     spectator and own-response refusals, 1-ply rollback persisted with a
+ *     bumped `moveSequence`, and the unlimited clock staying inactive.
+ *   - Chat (D17): seated and spectator messages broadcast with honest
+ *     names/colours, trimmed text, blank/overlong/flood refusals that never
+ *     touch the game, and in-memory history replayed to a later joiner.
  *   - Lifecycle: eval-consent broadcast, disconnect/reconnect resume (the
  *     broadcast that clears "opponent disconnected" plus the intact move
  *     list), resignation, a full fool's mate, the unlimited clock never
@@ -134,7 +143,15 @@ function openSocket(label, { roomId, inviteToken, cookie, ticket }) {
   });
   socket.label = label;
   socket.log = [];
-  for (const event of ["game:you", "game:state", "game:error"]) {
+  for (const event of [
+    "game:you",
+    "game:state",
+    "game:error",
+    "game:takeback",
+    "game:chat",
+    "game:chat-history",
+    "game:chat-error",
+  ]) {
     socket.on(event, (payload) =>
       socket.log.push({ event, payload, at: Date.now() }),
     );
@@ -584,6 +601,17 @@ try {
     `moveSequence ${durable.json?.state?.moveSequence}`,
   );
 
+  check(
+    "pgn: every state carries a real PGN with named headers and movetext",
+    typeof afterE4.pgn === "string" &&
+      afterE4.pgn.includes('[White "Smoke Host"]') &&
+      afterE4.pgn.includes('[Black "Smoke Guest"]') &&
+      afterE4.pgn.includes('[Result "*"]') &&
+      afterE4.pgn.includes("1. e4 *") &&
+      durable.json?.state?.pgn === afterE4.pgn,
+    afterE4.pgn?.split("\n").slice(-2).join(" "),
+  );
+
   const turnMark = host.log.length;
   host.emit("game:move", { seq: 1, from: "d2", to: "d4" });
   const turnErr = await wait(
@@ -634,6 +662,45 @@ try {
     "moves: a spectator cannot move (NotSeated)",
     specErr.code === "NotSeated",
     specErr.code,
+  );
+
+  const specTbMark = onlooker.log.length;
+  onlooker.emit("game:takeback-request");
+  const specTbErr = await wait(
+    onlooker,
+    "game:error",
+    (payload) => payload.code === "NotSeated",
+    5000,
+    specTbMark,
+  );
+  check(
+    "takeback: a spectator cannot request a takeback (NotSeated)",
+    specTbErr.code === "NotSeated" && specTbErr.state?.moveSequence === 1,
+    specTbErr.code,
+  );
+
+  const specChatMark = { host: host.log.length, onlooker: onlooker.log.length };
+  onlooker.emit("game:chat", { text: "Hello from the gallery" });
+  const specChatHost = await wait(
+    host,
+    "game:chat",
+    (payload) => payload.text === "Hello from the gallery",
+    5000,
+    specChatMark.host,
+  );
+  const specChatSelf = await wait(
+    onlooker,
+    "game:chat",
+    (payload) => payload.id === specChatHost.id,
+    5000,
+    specChatMark.onlooker,
+  );
+  check(
+    "chat: an unseated invite-link spectator can chat and is labelled honestly",
+    specChatHost.from.color === null &&
+      specChatHost.from.name === "Guest" &&
+      specChatSelf.from.color === null,
+    `${specChatHost.from.name} (${specChatHost.from.color})`,
   );
   onlooker.disconnect();
 
@@ -766,6 +833,13 @@ try {
       hostEnd.clock.activeColor === null,
     `result ${hostEnd.result}`,
   );
+  check(
+    "pgn: the finished result is reflected in the public PGN",
+    hostEnd.pgn?.includes('[Result "0-1"]') &&
+      hostEnd.pgn?.includes("1. e4 e5 0-1") &&
+      guestEnd.pgn === hostEnd.pgn,
+    hostEnd.pgn?.split("\n").slice(-2).join(" "),
+  );
   host.disconnect();
   guestBack.disconnect();
 
@@ -816,11 +890,284 @@ try {
     `whiteMs ${synced.clock.whiteMs}`,
   );
 
+  // --- Room B: room chat (ephemeral; whoever is in the room) ----------------
+  const earlyB = openSocket("early-b", {
+    roomId: roomB.roomId,
+    inviteToken: roomB.inviteToken,
+  });
+  const earlyYou = await wait(
+    earlyB,
+    "game:you",
+    (payload) => payload.color === "b" && payload.spectator === false,
+  );
+  const emptyHistory = await wait(
+    earlyB,
+    "game:chat-history",
+    (payload) => Array.isArray(payload),
+  );
+  check(
+    "chat: a joining socket gets the room's history (empty before any message)",
+    earlyYou.displayName === "Mate Guest" && emptyHistory.length === 0,
+    `${emptyHistory.length} messages`,
+  );
+
+  const hostChatMark = hostB.log.length;
+  const guestChatMark = guestB.log.length;
+  hostB.emit("game:chat", { text: "  Good luck, have fun  " });
+  const hostChatSeen = await wait(
+    hostB,
+    "game:chat",
+    (payload) => payload.text === "Good luck, have fun",
+    5000,
+    hostChatMark,
+  );
+  const guestChatSeen = await wait(
+    guestB,
+    "game:chat",
+    (payload) => payload.id === hostChatSeen.id,
+    5000,
+    guestChatMark,
+  );
+  check(
+    "chat: a seated player's message is trimmed and broadcast with colour and name",
+    hostChatSeen.from.color === "w" &&
+      hostChatSeen.from.name === "Smoke Host" &&
+      typeof hostChatSeen.id === "string" &&
+      hostChatSeen.id.length > 0 &&
+      typeof hostChatSeen.at === "number" &&
+      guestChatSeen.from.color === "w",
+    `${hostChatSeen.from.name}: ${hostChatSeen.text}`,
+  );
+
+  const invalidChatMark = guestB.log.length;
+  guestB.emit("game:chat", { text: "   " });
+  const invalidChatErr = await wait(
+    guestB,
+    "game:chat-error",
+    (payload) => payload.code === "InvalidChat",
+    5000,
+    invalidChatMark,
+  );
+  const longChatMark = guestB.log.length;
+  guestB.emit("game:chat", { text: "x".repeat(281) });
+  const longChatErr = await wait(
+    guestB,
+    "game:chat-error",
+    (payload) => payload.code === "InvalidChat",
+    5000,
+    longChatMark,
+  );
+  const floodMark = guestB.log.length;
+  guestB.emit("game:chat", { text: "first quick message" });
+  guestB.emit("game:chat", { text: "second quick message" });
+  const quickAccepted = await wait(
+    guestB,
+    "game:chat",
+    (payload) => payload.id && payload.text === "first quick message",
+    5000,
+    floodMark,
+  );
+  const rateErr = await wait(
+    guestB,
+    "game:chat-error",
+    (payload) => payload.code === "ChatRateLimited",
+    5000,
+    floodMark,
+  );
+  check(
+    "chat: blank, overlong and flooding messages are refused without touching the game",
+    invalidChatErr.code === "InvalidChat" &&
+      longChatErr.code === "InvalidChat" &&
+      rateErr.code === "ChatRateLimited" &&
+      quickAccepted.from.color === "b" &&
+      quickAccepted.from.name === "Mate Guest",
+    `${invalidChatErr.code}/${longChatErr.code}/${rateErr.code}`,
+  );
+
+  const lateB = openSocket("late-b", {
+    roomId: roomB.roomId,
+    inviteToken: roomB.inviteToken,
+  });
+  await wait(lateB, "game:you", (payload) => payload.color === "b");
+  const replayedHistory = await wait(
+    lateB,
+    "game:chat-history",
+    (payload) => Array.isArray(payload) && payload.length >= 2,
+  );
+  check(
+    "chat: a later joiner receives the room's in-memory history",
+    replayedHistory.some((message) => message.id === hostChatSeen.id) &&
+      replayedHistory.some((message) => message.id === quickAccepted.id) &&
+      !replayedHistory.some((message) => message.text === "second quick message"),
+    `${replayedHistory.length} messages replayed`,
+  );
+
+  // --- Room B: takeback requests (unlimited clock) ---------------------------
+  const f3Mark = hostB.log.length;
+  hostB.emit("game:move", { seq: 0, from: "f2", to: "f3" });
+  const afterF3 = await wait(
+    hostB,
+    "game:state",
+    (payload) => payload.moveSequence === 1,
+    5000,
+    f3Mark,
+  );
+  check(
+    "takeback setup: White plays 1. f3 before asking for a takeback",
+    afterF3.sans.join(",") === "f3" && afterF3.turn === "b",
+    `sans [${afterF3.sans.join(", ")}]`,
+  );
+
+  const reqMark = { host: hostB.log.length, guest: guestB.log.length };
+  hostB.emit("game:takeback-request");
+  const reqGuest = await wait(
+    guestB,
+    "game:takeback",
+    (payload) => payload.status === "requested",
+    5000,
+    reqMark.guest,
+  );
+  const reqHost = await wait(
+    hostB,
+    "game:takeback",
+    (payload) => payload.status === "requested",
+    5000,
+    reqMark.host,
+  );
+  check(
+    "takeback: White's request is broadcast as requested for 1 ply (Black to move)",
+    reqGuest.requester === "w" &&
+      reqGuest.plies === 1 &&
+      reqHost.requester === "w",
+    `${reqGuest.requester}/${reqGuest.plies} ply`,
+  );
+
+  const ownAnswerMark = hostB.log.length;
+  hostB.emit("game:takeback-response", { accept: true });
+  const ownAnswerErr = await wait(
+    hostB,
+    "game:error",
+    (payload) => payload.code === "OwnTakebackRequest",
+    5000,
+    ownAnswerMark,
+  );
+  check(
+    "takeback: the requester cannot answer their own request (OwnTakebackRequest)",
+    ownAnswerErr.code === "OwnTakebackRequest" &&
+      ownAnswerErr.state?.sans?.join(",") === "f3",
+    ownAnswerErr.code,
+  );
+
+  const cancelMark = { host: hostB.log.length, guest: guestB.log.length };
+  hostB.emit("game:takeback-cancel");
+  const cancelHost = await wait(
+    hostB,
+    "game:takeback",
+    (payload) => payload.status === "cancelled",
+    5000,
+    cancelMark.host,
+  );
+  const cancelGuest = await wait(
+    guestB,
+    "game:takeback",
+    (payload) => payload.status === "cancelled",
+    5000,
+    cancelMark.guest,
+  );
+  check(
+    "takeback: the requester can cancel their own pending request",
+    cancelHost.reason === "cancelled" &&
+      cancelHost.requester === "w" &&
+      cancelGuest.status === "cancelled",
+    `reason ${cancelHost.reason}`,
+  );
+
+  const declineMark = { host: hostB.log.length, guest: guestB.log.length };
+  hostB.emit("game:takeback-request");
+  const req2 = await wait(
+    guestB,
+    "game:takeback",
+    (payload) => payload.status === "requested",
+    5000,
+    declineMark.guest,
+  );
+  guestB.emit("game:takeback-response", { accept: false });
+  const declinedGuest = await wait(
+    guestB,
+    "game:takeback",
+    (payload) => payload.status === "declined",
+    5000,
+    declineMark.guest,
+  );
+  const declinedHost = await wait(
+    hostB,
+    "game:takeback",
+    (payload) => payload.status === "declined",
+    5000,
+    declineMark.host,
+  );
+  check(
+    "takeback: a decline resolves the request and leaves the position untouched",
+    req2.plies === 1 &&
+      declinedGuest.requester === "w" &&
+      declinedHost.status === "declined",
+    `${declinedGuest.status} after ${req2.plies} ply request`,
+  );
+
+  const acceptMark = { host: hostB.log.length, guest: guestB.log.length };
+  hostB.emit("game:takeback-request");
+  await wait(
+    guestB,
+    "game:takeback",
+    (payload) => payload.status === "requested",
+    5000,
+    acceptMark.guest,
+  );
+  guestB.emit("game:takeback-response", { accept: true });
+  const rolledBack = await wait(
+    guestB,
+    "game:state",
+    (payload) => payload.moveSequence === 2,
+    5000,
+    acceptMark.guest,
+  );
+  const rolledBackHost = await wait(
+    hostB,
+    "game:state",
+    (payload) => payload.moveSequence === 2,
+    5000,
+    acceptMark.host,
+  );
+  const accepted = await wait(
+    hostB,
+    "game:takeback",
+    (payload) => payload.status === "accepted",
+    5000,
+    acceptMark.host,
+  );
+  const persistedRollback = await api(`/api/multiplayer/${roomB.roomId}`, {
+    cookie: COOKIE,
+  });
+  check(
+    "takeback: acceptance rolls the move back, persists it and bumps moveSequence",
+    rolledBack.sans.length === 0 &&
+      rolledBack.moveSequence === 2 &&
+      rolledBack.turn === "w" &&
+      rolledBack.clock.activeColor === null &&
+      rolledBack.clock.startedAt === null &&
+      rolledBackHost.moveSequence === 2 &&
+      accepted.requester === "w" &&
+      accepted.plies === 1 &&
+      persistedRollback.json?.state?.sans?.length === 0 &&
+      persistedRollback.json?.state?.moveSequence === 2,
+    `sans [${rolledBack.sans.join(", ")}], moveSequence ${rolledBack.moveSequence}`,
+  );
+
   const mateSeq = [
-    { seq: 0, from: "f2", to: "f3" },
-    { seq: 1, from: "e7", to: "e5" },
-    { seq: 2, from: "g2", to: "g4" },
-    { seq: 3, from: "d8", to: "h4" },
+    { seq: 2, from: "f2", to: "f3" },
+    { seq: 3, from: "e7", to: "e5" },
+    { seq: 4, from: "g2", to: "g4" },
+    { seq: 5, from: "d8", to: "h4" },
   ];
   let mateState = null;
   for (const move of mateSeq) {

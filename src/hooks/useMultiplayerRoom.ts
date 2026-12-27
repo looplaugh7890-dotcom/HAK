@@ -12,6 +12,12 @@ import {
   type RoomError,
   type RoomIdentity,
 } from "@/lib/multiplayer/client";
+import {
+  CHAT_HISTORY_LIMIT,
+  type ChatErrorPayload,
+  type ChatMessage,
+  type TakebackEvent,
+} from "@/lib/multiplayer/protocol";
 import type { PublicGameState } from "@/lib/multiplayer/gameState";
 import { useGame } from "@/stores/game-store";
 
@@ -53,6 +59,18 @@ export interface MultiplayerRoom {
   resign: () => void;
   setEvalConsent: (enabled: boolean) => void;
   resync: () => void;
+  /** Ephemeral room chat, oldest first (at most 50 messages). */
+  messages: ChatMessage[];
+  /** The pending takeback request, if any; null once accepted/declined/cancelled. */
+  takeback: TakebackEvent | null;
+  /** Ask the opponent to take back the last move (or move and reply). */
+  requestTakeback: () => void;
+  /** Answer the opponent's pending takeback request. */
+  respondTakeback: (accept: boolean) => void;
+  /** Withdraw your own pending takeback request. */
+  cancelTakeback: () => void;
+  /** Send a plain-text chat message to the room (server re-validates). */
+  sendChat: (text: string) => void;
 }
 
 interface RoomSnapshot {
@@ -62,6 +80,8 @@ interface RoomSnapshot {
   identity: RoomIdentity | null;
   state: PublicGameState | null;
   fatal: string | null;
+  messages: ChatMessage[];
+  takeback: TakebackEvent | null;
 }
 
 const IDLE: RoomSnapshot = {
@@ -70,6 +90,8 @@ const IDLE: RoomSnapshot = {
   identity: null,
   state: null,
   fatal: null,
+  messages: [],
+  takeback: null,
 };
 
 /** Copy the server snapshot into the game store (board + move list + meta). */
@@ -209,6 +231,51 @@ export function useMultiplayerRoom(
       toast.error(error.message);
     });
 
+    socket.on("game:chat-history", (history: ChatMessage[]) => {
+      // Replaces the local list: server memory is the source of truth.
+      const messages = Array.isArray(history) ? history.slice(-CHAT_HISTORY_LIMIT) : [];
+      patch({ messages });
+    });
+
+    socket.on("game:chat", (message: ChatMessage) => {
+      setSnapshot((prev) => {
+        const base = prev.roomId === roomId ? prev : { ...IDLE, roomId };
+        if (base.messages.some((entry) => entry.id === message.id)) return base;
+        return {
+          ...base,
+          messages: [...base.messages, message].slice(-CHAT_HISTORY_LIMIT),
+        };
+      });
+    });
+
+    socket.on("game:chat-error", (error: ChatErrorPayload) => {
+      toast.error(error.message);
+    });
+
+    socket.on("game:takeback", (event: TakebackEvent) => {
+      if (event.status === "requested") {
+        patch({ takeback: event });
+        const me = identityRef.current?.color ?? null;
+        if (me !== null && event.requester !== me) {
+          toast.info("Your opponent requests a takeback.");
+        }
+        return;
+      }
+      patch({ takeback: null });
+      const me = identityRef.current?.color ?? null;
+      if (event.status === "accepted") {
+        toast.success("Takeback accepted — the moves were taken back.");
+      } else if (event.status === "declined" && me === event.requester) {
+        toast.info("Your takeback request was declined.");
+      } else if (
+        event.status === "cancelled" &&
+        event.reason === "disconnected" &&
+        me === event.requester
+      ) {
+        toast.info("Takeback request cancelled — your opponent disconnected.");
+      }
+    });
+
     socket.connect();
 
     return () => {
@@ -289,6 +356,22 @@ export function useMultiplayerRoom(
     socketRef.current?.emit("game:sync");
   }, []);
 
+  const requestTakeback = useCallback(() => {
+    socketRef.current?.emit("game:takeback-request");
+  }, []);
+
+  const respondTakeback = useCallback((accept: boolean) => {
+    socketRef.current?.emit("game:takeback-response", { accept });
+  }, []);
+
+  const cancelTakeback = useCallback(() => {
+    socketRef.current?.emit("game:takeback-cancel");
+  }, []);
+
+  const sendChat = useCallback((text: string) => {
+    socketRef.current?.emit("game:chat", { text });
+  }, []);
+
   /*
    * A snapshot left over from a different room never matches, so the idle
    * values are reported without any state write — switching rooms therefore
@@ -305,5 +388,11 @@ export function useMultiplayerRoom(
     resign,
     setEvalConsent,
     resync,
+    messages: current.messages,
+    takeback: current.takeback,
+    requestTakeback,
+    respondTakeback,
+    cancelTakeback,
+    sendChat,
   };
 }
