@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Trash2 } from "lucide-react";
+import { Download, Sparkles, Trash2 } from "lucide-react";
 import { Chess } from "chess.js";
 import { toast } from "sonner";
 import { ChessboardPanel } from "@/components/chess/ChessboardPanel";
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { getGameStatus } from "@/lib/chess/game";
 import { getMaterialSummary } from "@/lib/chess/material";
+import { analysisGameHref } from "@/lib/analysis/links";
 import { selectFen, useGame } from "@/stores/game-store";
 import { useSettings } from "@/stores/settings-store";
 
@@ -210,6 +212,12 @@ export function GameReplay({ gameId, sans, startFen, meta, pgn }: GameReplayProp
           }}
         />
         <GameControls />
+        <Button asChild className="w-full gap-2">
+          <Link href={analysisGameHref(gameId)}>
+            <Sparkles className="size-4" aria-hidden="true" />
+            Analyse this game
+          </Link>
+        </Button>
         <p role="status" className="px-1 text-sm text-muted-foreground">
           {status.isGameOver
             ? status.reason

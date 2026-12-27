@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Chess } from "chess.js";
 import {
@@ -10,6 +11,7 @@ import {
   VolumeX,
   FlipVertical2,
   Copy,
+  Sparkles,
 } from "lucide-react";
 import { ChessboardPanel } from "@/components/chess/ChessboardPanel";
 import { GameControls } from "@/components/chess/GameControls";
@@ -33,6 +35,8 @@ import {
 import { PageContainer } from "@/components/layout/PageContainer";
 import { getMaterialSummary } from "@/lib/chess/material";
 import { getGameStatus } from "@/lib/chess/game";
+import { buildLocalPgn } from "@/lib/chess/localPgn";
+import { analysisPgnHref } from "@/lib/analysis/links";
 import { useSettings } from "@/stores/settings-store";
 import { selectFen, useGame } from "@/stores/game-store";
 
@@ -43,6 +47,7 @@ import { selectFen, useGame } from "@/stores/game-store";
  * scrolling while still spanning the column on mobile.
  */
 export default function PlayPage() {
+  const router = useRouter();
   const newGame = useGame((s) => s.newGame);
   const plies = useGame((s) => s.plies);
   const viewPly = useGame((s) => s.viewPly);
@@ -58,6 +63,8 @@ export default function PlayPage() {
   const toggleOrientation = useSettings((s) => s.toggleOrientation);
 
   const [confirmNew, setConfirmNew] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [resigned, setResigned] = useState<"w" | "b" | null>(null);
 
   // Starting a fresh game whenever the Play route mounts keeps revisits clean.
   useEffect(() => {
@@ -70,7 +77,7 @@ export default function PlayPage() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (confirmNew) return;
+      if (confirmNew || confirmResign) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -109,10 +116,24 @@ export default function PlayPage() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmNew, toggleOrientation, step, goTo, plies.length]);
+  }, [confirmNew, confirmResign, toggleOrientation, step, goTo, plies.length]);
 
   const position = useMemo(() => new Chess(fen), [fen]);
-  const status = useMemo(() => getGameStatus(position), [position]);
+  const baseStatus = useMemo(() => getGameStatus(position), [position]);
+  // A local resignation is an overlay on the board state: the game store is
+  // never mutated, but the board locks, the result reads Resignation and the
+  // "Analyse this game" link carries the resigned result into the PGN.
+  const status = useMemo<ReturnType<typeof getGameStatus>>(() => {
+    if (!resigned) return baseStatus;
+    return {
+      ...baseStatus,
+      isGameOver: true,
+      result: resigned === "w" ? "0-1" : "1-0",
+      reason: "Resignation",
+      checkSquare: null,
+      matedColor: null,
+    };
+  }, [baseStatus, resigned]);
   const material = useMemo(() => getMaterialSummary(fen), [fen]);
 
   const atFinalPly = viewPly === plies.length;
@@ -122,33 +143,63 @@ export default function PlayPage() {
   // and only then gives its height back to the board budget.
   const showStatusLine = !atFinalPly || status.isGameOver;
 
+  const canResign = atFinalPly && plies.length > 0 && !status.isGameOver;
+
+  // Build the PGN by replaying the recorded plies through chess.js so it is
+  // real, valid PGN (headers and result included) — never assembled by string
+  // guessing. This is also what the "Analyse this game" link carries.
+  const pgn = useMemo(() => {
+    if (plies.length === 0) return "";
+    try {
+      return buildLocalPgn(
+        plies.map((ply) => ply.san),
+        { startFen, result: status.result },
+      );
+    } catch {
+      return "";
+    }
+  }, [plies, startFen, status.result]);
+
+  const startNewGame = useCallback(() => {
+    setResigned(null);
+    newGame();
+    toast.success("New game started");
+  }, [newGame]);
+
   const handleNewGame = useCallback(() => {
     if (plies.length > 0) {
       setConfirmNew(true);
       return;
     }
-    newGame();
-    toast.success("New game started");
-  }, [plies.length, newGame]);
+    startNewGame();
+  }, [plies.length, startNewGame]);
 
-  // Build the PGN by replaying the recorded plies through chess.js so it is
-  // real, valid PGN (headers included) — never assembled by string guessing.
   const copyPgn = useCallback(async () => {
-    if (plies.length === 0) {
+    if (!pgn) {
       toast.info("No moves to copy yet");
       return;
     }
     try {
-      const chess = new Chess(startFen);
-      for (const ply of plies) {
-        if (!chess.move(ply.san)) throw new Error("Replay failed");
-      }
-      await navigator.clipboard.writeText(chess.pgn());
+      await navigator.clipboard.writeText(pgn);
       toast.success("PGN copied to clipboard");
     } catch {
       toast.error("Could not copy the PGN");
     }
-  }, [plies, startFen]);
+  }, [pgn]);
+
+  const analyseGame = useCallback(() => {
+    if (!pgn) {
+      toast.error("Could not prepare this game for analysis");
+      return;
+    }
+    router.push(analysisPgnHref(pgn));
+  }, [pgn, router]);
+
+  const handleConfirmResign = useCallback(() => {
+    setConfirmResign(false);
+    if (status.isGameOver || plies.length === 0) return;
+    setResigned(turn);
+  }, [status.isGameOver, plies.length, turn]);
 
   // Copy the FEN of the position currently on screen (reviewing an earlier
   // plies copies that position, not the live one).
@@ -260,6 +311,7 @@ export default function PlayPage() {
                 atFinalPly={atFinalPly}
                 viewPly={viewPly}
                 plies={plies.length}
+                onAnalyse={analyseGame}
                 className="px-1"
               />
             ) : null}
@@ -309,7 +361,8 @@ export default function PlayPage() {
 
           <GameControls
             onNewGame={handleNewGame}
-            showTakeBack={atFinalPly && plies.length > 0 && !status.isGameOver}
+            showTakeBack={canResign}
+            onResign={canResign ? () => setConfirmResign(true) : undefined}
           />
         </aside>
       </div>
@@ -331,11 +384,39 @@ export default function PlayPage() {
               type="button"
               onClick={() => {
                 setConfirmNew(false);
-                newGame();
-                toast.success("New game started");
+                startNewGame();
               }}
             >
               New game
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmResign} onOpenChange={setConfirmResign}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Resign as {turn === "w" ? "White" : "Black"}?</DialogTitle>
+            <DialogDescription>
+              {turn === "w" ? "White" : "Black"} resigns, so{" "}
+              {turn === "w" ? "Black" : "White"} wins by resignation. The game
+              ends immediately and you can analyse it right afterwards.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmResign(false)}
+            >
+              Keep playing
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmResign}
+            >
+              Resign
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -398,6 +479,7 @@ function GameStatusBanner({
   atFinalPly,
   viewPly,
   plies,
+  onAnalyse,
   className,
 }: {
   status: ReturnType<typeof getGameStatus>;
@@ -405,6 +487,7 @@ function GameStatusBanner({
   atFinalPly: boolean;
   viewPly: number;
   plies: number;
+  onAnalyse?: () => void;
   className?: string;
 }) {
   if (atFinalPly && status.isGameOver) {
@@ -412,11 +495,27 @@ function GameStatusBanner({
       status.result === "1-0" ? "White wins" : status.result === "0-1" ? "Black wins" : "Draw";
 
     return (
-      <p role="status" className={`text-sm text-muted-foreground ${className ?? ""}`}>
-        <span className="font-medium text-foreground">{winner}</span>
-        {" · "}
-        {status.reason}
-      </p>
+      <div
+        role="status"
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-muted-foreground ${className ?? ""}`}
+      >
+        <p>
+          <span className="font-medium text-foreground">{winner}</span>
+          {" · "}
+          {status.reason}
+        </p>
+        {onAnalyse ? (
+          <Button
+            type="button"
+            size="sm"
+            onClick={onAnalyse}
+            className="gap-1.5"
+          >
+            <Sparkles className="size-3.5" aria-hidden="true" />
+            Analyse this game
+          </Button>
+        ) : null}
+      </div>
     );
   }
 

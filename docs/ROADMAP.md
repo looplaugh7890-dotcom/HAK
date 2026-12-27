@@ -80,6 +80,21 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       a non-existent game (D10)
 - [x] Stored analyses reload with the game: rows, accuracy, eval bar and
       best-move arrow all work from stored data without re-running the engine
+- [x] Analysis report (all 10 classifications × White/Black/Total + total row)
+      and accuracy cards (`src/lib/analysis/report.ts`); critical moments retained
+- [x] Coaching explanations derived strictly from real `AnalysisRow` fields
+      (`src/lib/analysis/coach.ts`); no invented tactics
+- [x] Variation explorer on a controlled board that never mutates the analysed
+      game; engine eval reuses the Stockfish session only when a full run is
+      not active, depth capped at 12 (`src/lib/analysis/variation.ts`)
+- [x] Direct “Analyse this game” CTA with auto-start from local/resign,
+      replay and multiplayer finish/abort/offline states; PGN and gameId links
+      (`src/lib/analysis/links.ts`)
+- [x] Local resign with confirm overlay; finished local games (mate/draw/resign)
+      show the CTA (`src/app/play/page.tsx`, `src/components/chess/GameControls.tsx`)
+- [x] Multiplayer chat made prominent: header “Chat” button scrolls the chat
+      card into view and focuses input; chat card above Moves; log scrolls by
+      `scrollTop` only (`src/app/multiplayer/[roomId]/page.tsx`)
 - [ ] Multi-game / bulk analysis queue — **todo** (one game per run)
 - [ ] Analysis of positions from live multiplayer games — **todo** (Phase 6)
 - [ ] Unit tests for the classifier against a fixed eval fixture — **todo**

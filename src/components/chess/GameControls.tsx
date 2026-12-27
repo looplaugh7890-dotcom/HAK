@@ -12,6 +12,7 @@ import {
   Volume2,
   VolumeX,
   Plus,
+  Flag,
 } from "lucide-react";
 import { Chess } from "chess.js";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,10 @@ export interface GameControlsProps {
   onNewGame?: () => void;
   /** Take back is only meaningful while actively playing. */
   showTakeBack?: boolean;
+  /** When provided, shows a Resign action (local games only). */
+  onResign?: () => void;
+  /** Called before any history navigation, so analysis can drop a variation. */
+  onNavigate?: () => void;
   className?: string;
 }
 
@@ -66,6 +71,8 @@ function NavButton({
 export function GameControls({
   onNewGame,
   showTakeBack = false,
+  onResign,
+  onNavigate,
   className,
 }: GameControlsProps) {
   const plies = useGame((s) => s.plies);
@@ -83,6 +90,13 @@ export function GameControls({
 
   const atStart = viewPly === 0;
   const atEnd = viewPly === plies.length;
+  const navigate = useCallback(
+    (action: () => void) => {
+      onNavigate?.();
+      action();
+    },
+    [onNavigate],
+  );
 
   const copyPgn = useCallback(async () => {
     const chess = new Chess();
@@ -112,7 +126,7 @@ export function GameControls({
               type="button"
               variant="outline"
               size="sm"
-              onClick={takeBack}
+              onClick={() => navigate(takeBack)}
               disabled={viewPly === 0}
               className="gap-1.5"
             >
@@ -124,19 +138,38 @@ export function GameControls({
         </Tooltip>
       ) : null}
 
+      {onResign ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onResign}
+              disabled={viewPly === 0 || viewPly !== plies.length}
+              className="gap-1.5"
+            >
+              <Flag className="size-3.5" />
+              Resign
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Resign the current local game</TooltipContent>
+        </Tooltip>
+      ) : null}
+
       <div className="flex items-center gap-1 rounded-md border border-border bg-surface p-1">
-        <NavButton label="First position" onClick={() => goTo(0)} disabled={atStart}>
+        <NavButton label="First position" onClick={() => navigate(() => goTo(0))} disabled={atStart}>
           <ChevronsLeft className="size-4" />
         </NavButton>
-        <NavButton label="Previous move" onClick={() => step(-1)} disabled={atStart}>
+        <NavButton label="Previous move" onClick={() => navigate(() => step(-1))} disabled={atStart}>
           <ChevronLeft className="size-4" />
         </NavButton>
-        <NavButton label="Next move" onClick={() => step(1)} disabled={atEnd}>
+        <NavButton label="Next move" onClick={() => navigate(() => step(1))} disabled={atEnd}>
           <ChevronRight className="size-4" />
         </NavButton>
         <NavButton
           label="Latest position"
-          onClick={() => goTo(plies.length)}
+          onClick={() => navigate(() => goTo(plies.length))}
           disabled={atEnd}
         >
           <ChevronsRight className="size-4" />

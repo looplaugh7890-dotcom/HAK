@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Chessboard as ChessboardLib, type Arrow, type ChessboardOptions } from "react-chessboard";
 import { Chess, type Move, type Square } from "chess.js";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "@/lib/utils";
 import { buildPieceSet } from "@/lib/chess/piece-sets";
-import { needsPromotion } from "@/lib/chess/game";
+import {
+  checkedKingSquare,
+  legalDestinations,
+  needsPromotion,
+} from "@/lib/chess/game";
 import { useBoardTheme } from "@/hooks/useBoardTheme";
 import { useMoveSound, type SoundKind } from "@/hooks/useMoveSound";
 import { useSettings } from "@/stores/settings-store";
@@ -15,8 +19,18 @@ import {
   selectLastMove,
   selectStatus,
   useGame,
+  type PromotionPiece,
 } from "@/stores/game-store";
 import { PromotionDialog } from "./PromotionDialog";
+
+/** One classification pointer pinned to the top of a square. */
+export interface BoardBadge {
+  symbol: string;
+  label: string;
+  hint?: string;
+  /** Colour classes matching the classification badge tokens. */
+  className: string;
+}
 
 export interface ChessboardPanelProps {
   /** When false the board is a read-only viewer (replay / analysis). */
@@ -39,6 +53,25 @@ export interface ChessboardPanelProps {
   onMoveMade?: (move: Move) => void;
   /** Allow right-click / modifier arrow drawing on this board. */
   allowArrows?: boolean;
+  /**
+   * Controlled position (analysis custom-move explorer). When present the
+   * board renders this FEN instead of the shared game store and keeps its own
+   * selection/promotion state.
+   */
+  fenOverride?: string;
+  /** Last-move highlight while `fenOverride` is in use. */
+  lastMoveOverride?: { from: Square; to: Square } | null;
+  /**
+   * Controlled move handler. Return the committed chess.js move to accept it,
+   * or null to reject (the board then plays the illegal-move sound).
+   */
+  onPositionMove?: (
+    from: Square,
+    to: Square,
+    promotion?: PromotionPiece,
+  ) => Move | null;
+  /** Classification pointers drawn above squares (e.g. a blunder marker). */
+  squareBadges?: Partial<Record<string, BoardBadge>>;
   className?: string;
 }
 
@@ -68,9 +101,24 @@ const RING_STYLE: React.CSSProperties = {
   backgroundRepeat: "no-repeat",
 };
 
+/** Grid cell for a square under the chosen orientation (1-based). */
+function squareToGrid(
+  square: string,
+  orientation: "white" | "black",
+): { row: number; col: number } | null {
+  if (!/^[a-h][1-8]$/.test(square)) return null;
+  const file = square.charCodeAt(0) - 97;
+  const rank = Number(square[1]);
+  if (orientation === "white") {
+    return { row: 9 - rank, col: file + 1 };
+  }
+  return { row: rank, col: 8 - file };
+}
+
 /**
  * The chessboard panel: interaction, highlighting and theming on top of
- * react-chessboard. All legality comes from chess.js via the game store — this
+ * react-chessboard. All legality comes from chess.js via the game store (or a
+ * caller-supplied controlled handler in analysis variation mode) — this
  * component never decides on its own whether a move is valid.
  */
 export function ChessboardPanel({
@@ -81,33 +129,93 @@ export function ChessboardPanel({
   extraSquareStyles,
   onMoveMade,
   allowArrows = true,
+  fenOverride,
+  lastMoveOverride,
+  onPositionMove,
+  squareBadges,
   className,
 }: ChessboardPanelProps) {
   const { ref } = useBoardTheme<HTMLDivElement>();
+
+  const controlled = fenOverride !== undefined;
 
   const settingsOrientation = useSettings((s) => s.boardOrientation);
   const orientation = orientationOverride ?? settingsOrientation;
   const showCoordinates = useSettings((s) => s.showCoordinates);
   const pieceSet = useSettings((s) => s.pieceSet);
 
-  const fen = useGame(selectFen);
-  const selected = useGame((s) => s.selected);
-  const targets = useGame((s) => s.targets);
+  const storeFen = useGame(selectFen);
+  const fen = fenOverride ?? storeFen;
+  const storeSelected = useGame((s) => s.selected);
+  const storeTargets = useGame((s) => s.targets);
+  const storePendingPromotion = useGame((s) => s.pendingPromotion);
   const selectSquare = useGame((s) => s.select);
   const beginPromotion = useGame((s) => s.beginPromotion);
   const commitMove = useGame((s) => s.move);
 
+  // Controlled-mode interaction is tagged with the FEN it belongs to, so a new
+  // position (stepping moves, branching, resetting a variation) reads as "no
+  // selection / no pending promotion" without an effect writing state.
+  const [localInteraction, setLocalInteraction] = useState<{
+    fen: string;
+    selected: Square | null;
+    pending: { from: Square; to: Square } | null;
+  }>({ fen, selected: null, pending: null });
+  const localSelected =
+    localInteraction.fen === fen ? localInteraction.selected : null;
+  const localPending =
+    localInteraction.fen === fen ? localInteraction.pending : null;
+  const setLocalSelected = useCallback(
+    (selected: Square | null) => {
+      setLocalInteraction((prev) => ({
+        fen,
+        selected,
+        pending: prev.fen === fen ? prev.pending : null,
+      }));
+    },
+    [fen],
+  );
+  const setLocalPending = useCallback(
+    (pending: { from: Square; to: Square } | null) => {
+      setLocalInteraction((prev) => ({
+        fen,
+        selected: prev.fen === fen ? prev.selected : null,
+        pending,
+      }));
+    },
+    [fen],
+  );
+
   const playSound = useMoveSound();
 
-  const lastMove = useGame(useShallow(selectLastMove));
-  const status = useGame(useShallow(selectStatus));
+  const storeLastMove = useGame(useShallow(selectLastMove));
+  const storeStatus = useGame(useShallow(selectStatus));
+  const lastMove = controlled ? (lastMoveOverride ?? null) : storeLastMove;
 
   const pieces = useMemo(() => buildPieceSet(pieceSet), [pieceSet]);
 
-  const { turn, gameOver } = useMemo(() => {
-    const chess = new Chess(fen);
-    return { turn: chess.turn(), gameOver: chess.isGameOver() };
+  const chess = useMemo(() => {
+    try {
+      return new Chess(fen);
+    } catch {
+      return new Chess();
+    }
   }, [fen]);
+
+  const turn = chess.turn();
+  const gameOver = chess.isGameOver();
+  const checkSquare = controlled
+    ? chess.isCheck()
+      ? checkedKingSquare(chess)
+      : null
+    : storeStatus.checkSquare;
+
+  const selected = controlled ? localSelected : storeSelected;
+  const targets = useMemo(() => {
+    if (!controlled) return storeTargets;
+    if (!localSelected) return [];
+    return legalDestinations(chess, localSelected);
+  }, [controlled, storeTargets, localSelected, chess]);
 
   /**
    * Squares where the side to move can capture. Derived from chess.js (the
@@ -115,13 +223,12 @@ export function ChessboardPanel({
    * captures — including en passant, where the target square is empty.
    */
   const captureTargets = useMemo(() => {
-    const chess = new Chess(fen);
     const squares = new Set<string>();
     for (const move of chess.moves({ verbose: true })) {
       if (move.captured || move.flags.includes("e")) squares.add(move.to);
     }
     return squares;
-  }, [fen]);
+  }, [chess]);
 
   /**
    * Layered square highlights.
@@ -142,9 +249,9 @@ export function ChessboardPanel({
       }
     }
 
-    if (status.checkSquare) {
-      styles[status.checkSquare] = {
-        ...styles[status.checkSquare],
+    if (checkSquare) {
+      styles[checkSquare] = {
+        ...styles[checkSquare],
         backgroundColor: "var(--board-check)",
       };
     }
@@ -164,7 +271,24 @@ export function ChessboardPanel({
     }
 
     return styles;
-  }, [extraSquareStyles, lastMove, status.checkSquare, selected, targets, captureTargets]);
+  }, [extraSquareStyles, lastMove, checkSquare, selected, targets, captureTargets]);
+
+  const commitControlled = useCallback(
+    (from: Square, to: Square, promotion?: PromotionPiece): boolean => {
+      if (!onPositionMove) return false;
+      const move = onPositionMove(from, to, promotion);
+      if (!move) {
+        playSound("illegal");
+        return false;
+      }
+      setLocalSelected(null);
+      setLocalPending(null);
+      playSound(classifySound(move));
+      onMoveMade?.(move);
+      return true;
+    },
+    [onPositionMove, playSound, onMoveMade, setLocalSelected, setLocalPending],
+  );
 
   const handlePieceDrop = useCallback(
     ({ sourceSquare, targetSquare }: { sourceSquare: string; targetSquare: string | null }) => {
@@ -184,9 +308,14 @@ export function ChessboardPanel({
 
       // Promotion needs a choice from the player: park the move and open the
       // dialog rather than guessing a piece.
-      if (needsPromotion(new Chess(fen), from, to)) {
-        beginPromotion(from, to);
+      if (needsPromotion(chess, from, to)) {
+        if (controlled) setLocalPending({ from, to });
+        else beginPromotion(from, to);
         return false;
+      }
+
+      if (controlled) {
+        return commitControlled(from, to);
       }
 
       const move = commitMove(from, to);
@@ -199,16 +328,73 @@ export function ChessboardPanel({
       onMoveMade?.(move);
       return true;
     },
-    [allowMove, playerColor, turn, fen, gameOver, beginPromotion, commitMove, playSound, onMoveMade],
+    [
+      allowMove,
+      playerColor,
+      turn,
+      chess,
+      gameOver,
+      controlled,
+      beginPromotion,
+      commitMove,
+      commitControlled,
+      playSound,
+      onMoveMade,
+      setLocalPending,
+    ],
   );
 
   const handleSquareClick = useCallback(
     ({ square }: { square: string }) => {
       if (!allowMove || gameOver) return;
       if (playerColor && turn !== playerColor) return;
-      selectSquare(square as Square);
+      if (!controlled) {
+        selectSquare(square as Square);
+        return;
+      }
+      if (!onPositionMove) return;
+
+      const sq = square as Square;
+      if (localSelected && localSelected !== sq) {
+        if (targets.includes(sq)) {
+          if (needsPromotion(chess, localSelected, sq)) {
+            setLocalPending({ from: localSelected, to: sq });
+            return;
+          }
+          commitControlled(localSelected, sq);
+          return;
+        }
+      }
+      if (localSelected === sq) {
+        setLocalSelected(null);
+        return;
+      }
+      const dests = legalDestinations(chess, sq);
+      setLocalSelected(dests.length > 0 ? sq : null);
     },
-    [allowMove, playerColor, turn, gameOver, selectSquare],
+    [
+      allowMove,
+      playerColor,
+      turn,
+      gameOver,
+      controlled,
+      selectSquare,
+      onPositionMove,
+      localSelected,
+      targets,
+      chess,
+      commitControlled,
+      setLocalSelected,
+      setLocalPending,
+    ],
+  );
+
+  const completeLocalPromotion = useCallback(
+    (piece: PromotionPiece) => {
+      if (!localPending) return;
+      commitControlled(localPending.from, localPending.to, piece);
+    },
+    [localPending, commitControlled],
   );
 
   const options = useMemo<ChessboardOptions>(
@@ -271,15 +457,60 @@ export function ChessboardPanel({
     ],
   );
 
+  const badgeEntries = useMemo(
+    () =>
+      squareBadges
+        ? Object.entries(squareBadges).flatMap(([square, badge]) => {
+            if (!badge) return [];
+            const cell = squareToGrid(square, orientation);
+            return cell ? [{ square, badge, ...cell }] : [];
+          })
+        : [],
+    [squareBadges, orientation],
+  );
+
   return (
     <div ref={ref} className={cn("relative w-full", className)}>
       <div
-        className="aspect-square w-full overflow-hidden rounded-lg border border-[var(--board-border)] shadow-[0_18px_45px_-18px_rgba(0,0,0,0.85)]"
+        className="relative aspect-square w-full overflow-hidden rounded-lg border border-[var(--board-border)] shadow-[0_18px_45px_-18px_rgba(0,0,0,0.85)]"
         style={{ backgroundColor: "var(--board-light)" }}
       >
         <ChessboardLib options={options} />
+        {badgeEntries.length > 0 ? (
+          <div
+            className="pointer-events-none absolute inset-0 z-20 grid grid-cols-8 grid-rows-8"
+            aria-hidden="true"
+          >
+            {badgeEntries.map(({ square, badge, row, col }) => (
+              <div
+                key={square}
+                style={{ gridRow: row, gridColumn: col }}
+                className="relative"
+              >
+                <span
+                  title={badge.hint ?? badge.label}
+                  className={cn(
+                    "absolute left-1/2 top-0.5 z-20 inline-flex min-w-5 -translate-x-1/2 items-center justify-center rounded-full border px-1 py-0.5 text-[10px] font-bold leading-none shadow-[0_2px_6px_rgba(0,0,0,0.45)] backdrop-blur-sm sm:min-w-6 sm:px-1.5 sm:text-[11px]",
+                    badge.className,
+                  )}
+                >
+                  {badge.symbol || badge.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
-      <PromotionDialog />
+      {controlled ? (
+        <PromotionDialog
+          pending={localPending}
+          side={turn}
+          onChoose={completeLocalPromotion}
+          onCancel={() => setLocalPending(null)}
+        />
+      ) : (
+        <PromotionDialog pending={storePendingPromotion} />
+      )}
     </div>
   );
 }

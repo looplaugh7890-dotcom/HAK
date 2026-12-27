@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -9,9 +9,11 @@ import {
   Check,
   Copy,
   Flag,
+  MessageSquare,
   RefreshCw,
   RotateCcw,
   Send,
+  Sparkles,
   TriangleAlert,
   Users,
 } from "lucide-react";
@@ -42,6 +44,7 @@ import {
 import { displayNameSchema } from "@/lib/validation/multiplayer";
 import type { MultiplayerStatus } from "@/models/MultiplayerGame";
 import { getMaterialSummary } from "@/lib/chess/material";
+import { analysisPgnHref } from "@/lib/analysis/links";
 import { selectFen, selectStatus, useGame } from "@/stores/game-store";
 
 /** Raw invite tokens are 32 bytes of hex, exactly as minted by the server. */
@@ -83,6 +86,7 @@ const CONNECTION_LABEL: Record<ConnectionStatus, string> = {
  * read-only, and the server re-checks each request anyway.
  */
 export default function RoomPage() {
+  const router = useRouter();
   const params = useParams<{ roomId: string }>();
   const searchParams = useSearchParams();
   const roomId = params.roomId;
@@ -157,7 +161,9 @@ export default function RoomPage() {
   const [confirmResign, setConfirmResign] = useState(false);
   const [pgnCopied, setPgnCopied] = useState(false);
   const [chatText, setChatText] = useState("");
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatCardRef = useRef<HTMLDivElement>(null);
+  const chatLogRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
 
   // A guest arriving with a stored name takes the seat automatically —
   // joining itself is a socket event (`game:join`), never a REST call.
@@ -172,12 +178,11 @@ export default function RoomPage() {
     join(stored);
   }, [spectatorWaiting, roomId, join]);
 
-  // Follow the newest chat message inside the chat box.
+  // Scroll only the chat log itself to the newest message — never the page.
   const messages = room.messages;
   useEffect(() => {
-    if (messages.length > 0) {
-      chatEndRef.current?.scrollIntoView({ block: "nearest" });
-    }
+    const log = chatLogRef.current;
+    if (log && messages.length > 0) log.scrollTop = log.scrollHeight;
   }, [messages]);
 
   if (room.fatal) {
@@ -325,6 +330,25 @@ export default function RoomPage() {
     if (!text) return;
     room.sendChat(text);
     setChatText("");
+    chatInputRef.current?.focus();
+  };
+
+  // Header shortcut: bring the chat card into view and put the cursor in its
+  // input, so nobody has to hunt for it below the board on a small screen.
+  const openChat = () => {
+    chatCardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    chatInputRef.current?.focus({ preventScroll: true });
+  };
+
+  const canAnalyse = state.sans.length > 0;
+  const openAnalysis = () => {
+    if (!canAnalyse) {
+      toast.info("No moves to analyse yet.");
+      return;
+    }
+    // Small PGNs travel in the query string; long ones are handed over through
+    // sessionStorage. Either way `/analysis?auto=1` starts Stockfish itself.
+    router.push(analysisPgnHref(state.pgn));
   };
 
   const takeback = room.takeback;
@@ -378,26 +402,39 @@ export default function RoomPage() {
             Watching
           </Badge>
         ) : null}
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={copyPgn}
-          disabled={state.sans.length === 0}
-          aria-label="Copy game as PGN"
-          title={
-            state.sans.length === 0
-              ? "No moves to copy yet"
-              : "Copy the full PGN with player names and result — no account needed"
-          }
-          className="ml-auto gap-1.5"
-        >
-          {pgnCopied ? (
-            <Check className="size-3.5" aria-hidden="true" />
-          ) : (
-            <Copy className="size-3.5" aria-hidden="true" />
-          )}
-          {pgnCopied ? "Copied" : "Copy PGN"}
-        </Button>
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={openChat}
+            className="gap-1.5"
+            aria-label="Jump to room chat"
+            title="Room chat — message everyone in this room"
+          >
+            <MessageSquare className="size-3.5" aria-hidden="true" />
+            Chat
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={copyPgn}
+            disabled={state.sans.length === 0}
+            aria-label="Copy game as PGN"
+            title={
+              state.sans.length === 0
+                ? "No moves to copy yet"
+                : "Copy the full PGN with player names and result — no account needed"
+            }
+            className="gap-1.5"
+          >
+            {pgnCopied ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5" aria-hidden="true" />
+            )}
+            {pgnCopied ? "Copied" : "Copy PGN"}
+          </Button>
+        </div>
       </header>
 
       {room.status === "reconnecting" ? (
@@ -412,27 +449,69 @@ export default function RoomPage() {
 
       {opponentOffline ? (
         <div
-          className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
           role="status"
         >
-          Your opponent appears to be disconnected — their clock keeps running
-          while they are away.
+          <p>
+            Your opponent appears to be disconnected — their clock keeps running
+            while they are away.
+          </p>
+          {canAnalyse ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openAnalysis}
+              className="gap-1.5 border-warning/40 bg-warning/10 text-warning hover:bg-warning/20 hover:text-warning"
+            >
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Analyse this game
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
       {state.status === "finished" ? (
         <div
-          className="mb-4 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3"
           role="status"
         >
-          <p className="text-sm font-medium">
-            Game over — {resultText}
-            {state.result ? (
-              <span className="ml-2 font-mono text-muted-foreground">{state.result}</span>
+          <div>
+            <p className="text-sm font-medium">
+              Game over — {resultText}
+              {state.result ? (
+                <span className="ml-2 font-mono text-muted-foreground">{state.result}</span>
+              ) : null}
+            </p>
+            {resultReason ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">{resultReason}.</p>
             ) : null}
-          </p>
-          {resultReason ? (
-            <p className="mt-0.5 text-xs text-muted-foreground">{resultReason}.</p>
+          </div>
+          {canAnalyse ? (
+            <Button type="button" size="sm" onClick={openAnalysis} className="gap-1.5">
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Analyse this game
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {state.status === "aborted" ? (
+        <div
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3"
+          role="status"
+        >
+          <div>
+            <p className="text-sm font-medium text-destructive">Game aborted</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              This room ended before a result was recorded.
+            </p>
+          </div>
+          {canAnalyse ? (
+            <Button type="button" size="sm" onClick={openAnalysis} className="gap-1.5">
+              <Sparkles className="size-3.5" aria-hidden="true" />
+              Analyse this game
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -449,7 +528,7 @@ export default function RoomPage() {
                 "--board-reserve": `calc(13.875rem + ${
                   room.status === "reconnecting" ? 88 : 0
                 }px + ${opponentOffline ? 88 : 0}px + ${
-                  state.status === "finished" ? 104 : 0
+                  state.status === "finished" || state.status === "aborted" ? 104 : 0
                 }px)`,
               } as React.CSSProperties
             }
@@ -476,7 +555,7 @@ export default function RoomPage() {
                 144 +
                 (room.status === "reconnecting" ? 88 : 0) +
                 (opponentOffline ? 88 : 0) +
-                (state.status === "finished" ? 104 : 0)
+                (state.status === "finished" || state.status === "aborted" ? 104 : 0)
               }px + var(--focus-shift,0px))`,
             } as React.CSSProperties
           }
@@ -601,6 +680,90 @@ export default function RoomPage() {
             </p>
           ) : null}
 
+          {/* Chat sits above the move list so it is immediately visible on
+              desktop and a single tap on the header "Chat" button on mobile. */}
+          <div ref={chatCardRef} className="scroll-mt-24">
+            <Card className="border-primary/25">
+              <CardHeader className="pb-3">
+                <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                  <MessageSquare className="size-4 text-primary" aria-hidden="true" />
+                  Room chat
+                </CardTitle>
+                <CardDescription>
+                  Plain-text messages for everyone in the room — guests and
+                  spectators included. Kept in memory only, never saved.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div
+                  ref={chatLogRef}
+                  className="scrollbar-thin h-36 overflow-y-auto rounded-lg border border-border bg-surface"
+                  role="log"
+                  aria-label="Room chat messages"
+                  aria-live="polite"
+                >
+                  {messages.length === 0 ? (
+                    <p className="px-3 py-2 text-xs text-muted-foreground">
+                      No messages yet. Say hello.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-border/60">
+                      {messages.map((message) => (
+                        <li
+                          key={message.id}
+                          className="px-2.5 py-1.5 text-sm leading-snug"
+                        >
+                          <span
+                            className={
+                              message.from.color === "w"
+                                ? "mr-1.5 font-medium text-foreground"
+                                : message.from.color === "b"
+                                  ? "mr-1.5 font-medium text-primary"
+                                  : "mr-1.5 font-medium text-muted-foreground"
+                            }
+                          >
+                            {message.from.name}
+                            {message.from.color === null ? " (spectator)" : ""}
+                          </span>
+                          <span className="break-words whitespace-pre-wrap">
+                            {message.text}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <form onSubmit={submitChat} className="flex items-center gap-2">
+                  <Input
+                    ref={chatInputRef}
+                    value={chatText}
+                    onChange={(event) => setChatText(event.target.value)}
+                    placeholder={
+                      room.status === "connected"
+                        ? "Message the room…"
+                        : "Reconnecting…"
+                    }
+                    aria-label="Chat message"
+                    maxLength={280}
+                    autoComplete="off"
+                    disabled={room.status !== "connected"}
+                  />
+                  <Button
+                    type="submit"
+                    size="icon"
+                    variant="outline"
+                    disabled={
+                      room.status !== "connected" || chatText.trim().length === 0
+                    }
+                    aria-label="Send chat message"
+                  >
+                    <Send className="size-4" aria-hidden="true" />
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-medium text-muted-foreground">Moves</h2>
             <span className="font-mono text-xs text-muted-foreground/70">
@@ -720,81 +883,6 @@ export default function RoomPage() {
             </div>
           ) : null}
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Room chat</CardTitle>
-              <CardDescription>
-                Plain-text messages for everyone in the room — guests and
-                spectators included. Kept in memory only, never saved.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div
-                className="scrollbar-thin h-36 overflow-y-auto rounded-lg border border-border bg-surface"
-                role="log"
-                aria-label="Room chat messages"
-                aria-live="polite"
-              >
-                {messages.length === 0 ? (
-                  <p className="px-3 py-2 text-xs text-muted-foreground">
-                    No messages yet. Say hello.
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-border/60">
-                    {messages.map((message) => (
-                      <li
-                        key={message.id}
-                        className="px-2.5 py-1.5 text-sm leading-snug"
-                      >
-                        <span
-                          className={
-                            message.from.color === "w"
-                              ? "mr-1.5 font-medium text-foreground"
-                              : message.from.color === "b"
-                                ? "mr-1.5 font-medium text-primary"
-                                : "mr-1.5 font-medium text-muted-foreground"
-                          }
-                        >
-                          {message.from.name}
-                          {message.from.color === null ? " (spectator)" : ""}
-                        </span>
-                        <span className="break-words whitespace-pre-wrap">
-                          {message.text}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <div ref={chatEndRef} />
-              </div>
-              <form onSubmit={submitChat} className="flex items-center gap-2">
-                <Input
-                  value={chatText}
-                  onChange={(event) => setChatText(event.target.value)}
-                  placeholder={
-                    room.status === "connected"
-                      ? "Message the room…"
-                      : "Reconnecting…"
-                  }
-                  aria-label="Chat message"
-                  maxLength={280}
-                  autoComplete="off"
-                  disabled={room.status !== "connected"}
-                />
-                <Button
-                  type="submit"
-                  size="icon"
-                  variant="outline"
-                  disabled={
-                    room.status !== "connected" || chatText.trim().length === 0
-                  }
-                  aria-label="Send chat message"
-                >
-                  <Send className="size-4" aria-hidden="true" />
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
         </aside>
       </div>
     </div>

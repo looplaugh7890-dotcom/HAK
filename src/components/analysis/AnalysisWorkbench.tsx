@@ -1,12 +1,20 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Chess, type Square } from "chess.js";
+import { Chess, type Move, type Square } from "chess.js";
 import {
-  Crosshair,
   Database,
+  FileText,
   Loader2,
   Play,
   Save,
@@ -14,13 +22,13 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
-import { ChessboardPanel } from "@/components/chess/ChessboardPanel";
+import { ChessboardPanel, type BoardBadge } from "@/components/chess/ChessboardPanel";
 import { GameControls } from "@/components/chess/GameControls";
-import {
-  AnalysisMoveTable,
-  ClassificationSummary,
-} from "@/components/analysis/AnalysisMoveTable";
-import { ClassificationBadge } from "@/components/analysis/ClassificationBadge";
+import { AnalysisMoveTable } from "@/components/analysis/AnalysisMoveTable";
+import { AnalysisReport } from "@/components/analysis/AnalysisReport";
+import { AnalysisCoach } from "@/components/analysis/AnalysisCoach";
+import { VariationExplorer } from "@/components/analysis/VariationExplorer";
+import { CLASSIFICATION_META } from "@/components/analysis/ClassificationBadge";
 import { EvalBar, formatEval } from "@/components/analysis/EvalBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,12 +52,24 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 
 import { parsePgn, type PgnGame } from "@/lib/chess/pgn";
-import { CLASSIFICATION_VERSION, moverEval } from "@/lib/chess/classify";
+import { moverEval } from "@/lib/chess/classify";
 import { formatOpening } from "@/lib/chess/openings";
-import { buildPositions } from "@/lib/chess/positions";
+import {
+  buildPositions,
+  type Position,
+} from "@/lib/chess/positions";
 import { pvToSan, uciToSan } from "@/lib/chess/uci-move";
-import { deriveAnalysis } from "@/lib/analysis/rows";
+import { deriveAnalysis, type AnalysisRow } from "@/lib/analysis/rows";
 import type { StoredAnalysis } from "@/lib/analysis/types";
+import { ANALYSIS_PGN_STORAGE_KEY } from "@/lib/analysis/links";
+import {
+  appendVariationMove,
+  playVariationSan,
+  variationFen,
+  type VariationEvalState,
+  type VariationMove,
+  type VariationState,
+} from "@/lib/analysis/variation";
 import {
   analyseGame,
   type LiveProgress,
@@ -61,8 +81,13 @@ import {
   type EngineIdentity,
   type EngineSession,
 } from "@/lib/engine/stockfish";
+import { scoreToWhite } from "@/lib/engine/uci";
 import type { GameSummary } from "@/lib/api/games";
-import { useGame } from "@/stores/game-store";
+import {
+  selectFen,
+  useGame,
+  type PromotionPiece,
+} from "@/stores/game-store";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PageHeader } from "@/components/layout/PageHeader";
 
@@ -112,14 +137,72 @@ export interface AnalysisWorkbenchProps {
   dbError: string | null;
   /** Written by `scripts/install-engine.mjs`; `null` means not installed. */
   manifest: EngineManifest | null;
+  /** Deep link: open this library game (even if outside the newest page). */
+  initialGameId?: string | null;
+  /** Deep link: PGN carried in the URL query string. */
+  initialPgn?: string | null;
+  /** Deep link: PGN stored in this tab's sessionStorage under the marker key. */
+  initialStoredPgn?: boolean;
+  /** Deep link: start the Stockfish run automatically once ready. */
+  autoStart?: boolean;
 }
 
 const DEPTHS = [8, 10, 12, 14, 16, 20] as const;
+/** Variation searches never need more than this many plies to teach a line. */
+const VARIATION_DEPTH_CAP = 12;
+
+/** `useSyncExternalStore` needs a stable subscribe; sessionStorage never notifies. */
+const subscribeStorageNever = () => () => {};
+function readStoredAnalysisPgn(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.sessionStorage.getItem(ANALYSIS_PGN_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function readStoredAnalysisPgnOnServer(): string {
+  return "";
+}
+
+function deriveMove(
+  positions: Position[],
+  sans: string[],
+  ply: number,
+): { from: Square; to: Square } | null {
+  if (ply <= 0 || ply > sans.length) return null;
+  const before = positions[ply - 1]?.fen;
+  if (!before) return null;
+  try {
+    const move = new Chess(before)
+      .moves({ verbose: true })
+      .find((candidate) => candidate.san === sans[ply - 1]);
+    return move ? { from: move.from, to: move.to } : null;
+  } catch {
+    return null;
+  }
+}
+
+function arrowFromSan(
+  fen: string,
+  san: string | null | undefined,
+  color: string,
+): Array<{ startSquare: Square; endSquare: Square; color: string }> {
+  if (!san) return [];
+  try {
+    const move = new Chess(fen)
+      .moves({ verbose: true })
+      .find((candidate) => candidate.san === san);
+    return move ? [{ startSquare: move.from, endSquare: move.to, color }] : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The analysis workbench: pick a game (or paste a PGN / FEN), run Stockfish
  * over every position in a Web Worker, and read the classifications,
- * accuracies and evaluations that come back.
+ * accuracies, coaching explanations and variations that come back.
  *
  * The engine only ever runs here, in the browser. The server receives
  * evaluations and re-derives every label itself (see `src/lib/api/analysis.ts`),
@@ -130,12 +213,35 @@ export function AnalysisWorkbench({
   dbConfigured,
   dbError,
   manifest,
+  initialGameId = null,
+  initialPgn = null,
+  initialStoredPgn = false,
+  autoStart = false,
 }: AnalysisWorkbenchProps) {
-  const [tab, setTab] = useState<Tab>(games.length > 0 ? "library" : "pgn");
-  const [selectedGameId, setSelectedGameId] = useState<string | null>(
-    games[0]?.id ?? null,
+  const [tab, setTab] = useState<Tab>(
+    initialGameId
+      ? "library"
+      : initialPgn || initialStoredPgn
+        ? "pgn"
+        : games.length > 0
+          ? "library"
+          : "pgn",
   );
-  const [pgnText, setPgnText] = useState("");
+  const [selectedGameId, setSelectedGameId] = useState<string | null>(
+    initialGameId ?? games[0]?.id ?? null,
+  );
+  const [pgnDraft, setPgnDraft] = useState<string | null>(
+    initialStoredPgn ? null : (initialPgn ?? ""),
+  );
+  // A long PGN parked in sessionStorage is read through an external-store
+  // subscription: the server snapshot is "", the client snapshot picks the
+  // stored text up right after hydration without an effect writing state.
+  const storedSessionPgn = useSyncExternalStore(
+    subscribeStorageNever,
+    readStoredAnalysisPgn,
+    readStoredAnalysisPgnOnServer,
+  );
+  const pgnText = pgnDraft ?? (initialStoredPgn ? storedSessionPgn : "");
   const [fenText, setFenText] = useState("");
   const [depth, setDepth] = useState<number>(12);
 
@@ -148,14 +254,20 @@ export function AnalysisWorkbench({
     analysis: StoredAnalysis | null;
   } | null>(null);
 
+  const [variation, setVariation] = useState<VariationState | null>(null);
+  const [variationEval, setVariationEval] = useState<VariationEvalState | null>(null);
+
   const sessionRef = useRef<EngineSession | null>(null);
   const cancelRef = useRef<{ cancelled: boolean } | null>(null);
+  const variationTokenRef = useRef<{ cancelled: boolean; active: boolean } | null>(null);
+  const autoStartedRef = useRef(false);
 
   const newGame = useGame((s) => s.newGame);
   const loadGame = useGame((s) => s.loadGame);
   const goTo = useGame((s) => s.goTo);
   const step = useGame((s) => s.step);
   const viewPly = useGame((s) => s.viewPly);
+  const storeFen = useGame(selectFen);
 
   /* ----------------------------- source picking ---------------------------- */
 
@@ -237,7 +349,14 @@ export function AnalysisWorkbench({
 
     if (!fenParsed.fen) return null;
     return { kind: "position", key: `fen:${fenParsed.fen}`, fen: fenParsed.fen };
-  }, [tab, selectedGameId, detailForSelected, pgnParsed, deferredPgn, fenParsed]);
+  }, [
+    tab,
+    selectedGameId,
+    detailForSelected,
+    pgnParsed,
+    deferredPgn,
+    fenParsed,
+  ]);
 
   const sourceKey = source?.key ?? `empty:${tab}`;
 
@@ -249,14 +368,37 @@ export function AnalysisWorkbench({
       if (!selectedGameId) return "Choose a game from your library.";
       return null;
     }
-    if (tab === "pgn") return pgnParsed.error;
+    if (tab === "pgn") {
+      if (initialStoredPgn && !deferredPgn.trim()) {
+        return "No stored PGN was found in this browser tab. Open the game and choose “Analyse this game” again.";
+      }
+      return pgnParsed.error;
+    }
     return fenParsed.error;
-  }, [tab, selectedGameId, detailForSelected, pgnParsed, fenParsed, games.length]);
+  }, [
+    tab,
+    selectedGameId,
+    detailForSelected,
+    pgnParsed,
+    fenParsed,
+    games.length,
+    initialStoredPgn,
+    deferredPgn,
+  ]);
 
   /* ------------------------------- effects -------------------------------- */
 
-  // Load the picked game into the shared store so the board, move list and
-  // navigation are the same components used everywhere else.
+  const cancelVariationSearch = useCallback((stop = true) => {
+    const token = variationTokenRef.current;
+    if (token) {
+      token.cancelled = true;
+      if (stop && token.active) sessionRef.current?.stop();
+    }
+    variationTokenRef.current = null;
+  }, []);
+
+  // Load the picked game into the shared store so the navigation controls and
+  // move list are the same components used everywhere else.
   useEffect(() => {
     if (!source) return;
     try {
@@ -275,59 +417,22 @@ export function AnalysisWorkbench({
   }, [source, newGame, loadGame]);
 
   // Switching position abandons any run in flight: its token stops being
-  // polled and the current search is interrupted.
+  // polled and the current search is interrupted. Trial lines are cleared by
+  // the source-picker handlers (and by `startAnalysis`), so this effect only
+  // touches refs and the worker — never React state synchronously.
   useEffect(() => {
     if (cancelRef.current) cancelRef.current.cancelled = true;
     sessionRef.current?.stop();
-  }, [sourceKey]);
-
-  // Keyboard stepping through the analysed game: ←/→ move one ply, Home/End
-  // jump to the start or the last move. Ignored while typing in a field or
-  // when a modifier key is held so it never fights browser shortcuts.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.isContentEditable ||
-          target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT")
-      ) {
-        return;
-      }
-      switch (event.key) {
-        case "ArrowLeft":
-          event.preventDefault();
-          step(-1);
-          break;
-        case "ArrowRight":
-          event.preventDefault();
-          step(1);
-          break;
-        case "Home":
-          event.preventDefault();
-          goTo(0);
-          break;
-        case "End":
-          event.preventDefault();
-          goTo(Number.MAX_SAFE_INTEGER);
-          break;
-        default:
-          break;
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [step, goTo]);
+    cancelVariationSearch(true);
+  }, [sourceKey, cancelVariationSearch]);
 
   useEffect(
     () => () => {
+      cancelVariationSearch(false);
       sessionRef.current?.dispose();
       sessionRef.current = null;
     },
-    [],
+    [cancelVariationSearch],
   );
 
   // Fetch the PGN of the selected library game (and, separately, whether an
@@ -424,6 +529,10 @@ export function AnalysisWorkbench({
   const startAnalysis = useCallback(async () => {
     if (!source || running) return;
 
+    cancelVariationSearch(true);
+    setVariation(null);
+    setVariationEval(null);
+
     const key = source.key;
     const token = { cancelled: false };
     cancelRef.current = token;
@@ -480,7 +589,7 @@ export function AnalysisWorkbench({
           : prev,
       );
     }
-  }, [source, running, depth, getSession]);
+  }, [source, running, depth, getSession, cancelVariationSearch]);
 
   const stopAnalysis = useCallback(() => {
     if (cancelRef.current) cancelRef.current.cancelled = true;
@@ -529,6 +638,7 @@ export function AnalysisWorkbench({
     }
     if (derived && activeRun) {
       const opening = derived.opening;
+      const expected = source?.kind === "game" ? source.sans.length : 0;
       return {
         rows: derived.rows,
         white: derived.whiteAccuracy,
@@ -538,13 +648,22 @@ export function AnalysisWorkbench({
           : undefined,
         depth,
         engine: identity ? identity.name : null,
-        partial: activeRun.status === "stopped" || derived.rows.length < (source?.kind === "game" ? source.sans.length : 0),
+        partial:
+          activeRun.status === "stopped" ||
+          activeRun.status === "error" ||
+          (activeRun.status === "complete" && derived.rows.length < expected),
         critical: derived.criticalPositions,
         classificationVersion: derived.classificationVersion,
       };
     }
     return null;
   }, [showStored, stored, derived, activeRun, depth, identity, source]);
+
+  const rowByPly = useMemo(() => {
+    const map = new Map<number, AnalysisRow>();
+    for (const row of displayed?.rows ?? []) map.set(row.ply, row);
+    return map;
+  }, [displayed]);
 
   // A run stopped early can leave one side with no judged moves; 0.0% would
   // read as "played terribly" when it actually means "not judged yet".
@@ -556,20 +675,6 @@ export function AnalysisWorkbench({
     }
     return sides;
   }, [displayed]);
-
-  // The review's jump list: the plies where the evaluation really moved,
-  // each with the move that was played and how it was classified. Capped so
-  // the card keeps a predictable height — the full list lives in the move
-  // table, and the count above it says how many there are in total.
-  const criticalMoments = useMemo(() => {
-    const critical = displayed?.critical ?? [];
-    return critical.slice(0, 5).map((entry) => ({
-      ply: entry.ply,
-      swing: entry.swing,
-      san: source?.kind === "game" ? source.sans[entry.ply] : null,
-      row: displayed?.rows[entry.ply],
-    }));
-  }, [displayed, source]);
 
   const canSave =
     source?.kind === "game" &&
@@ -634,18 +739,334 @@ export function AnalysisWorkbench({
     }
   }, [canSave, source, activeRun, identity, manifest, depth]);
 
-  /* -------------------------------- board -------------------------------- */
+  /* ------------------------------- variation ------------------------------ */
 
-  const bestMoveArrow = useMemo(() => {
+  const gameSans = useMemo(
+    () => (source?.kind === "game" ? source.sans : []),
+    [source],
+  );
+  const canExplore = Boolean(source) && !running && Boolean(manifest);
+  const exploreDisabledReason = running
+    ? "The full-game analysis is running — custom moves unlock when it finishes."
+    : !manifest
+      ? "The engine files are not installed, so variations cannot be evaluated yet."
+      : !source
+        ? "Load a game or position first."
+        : null;
+
+  const variationBaseFen = variation
+    ? positions[variation.basePly]?.fen ?? storeFen
+    : null;
+  const variationCurrentFen =
+    variation && variationBaseFen
+      ? variationFen(variationBaseFen, variation.moves, variation.viewIndex)
+      : null;
+  const boardFen = variationCurrentFen ?? positions[viewPly]?.fen ?? storeFen;
+
+  const gameLastMove = useMemo(
+    () => deriveMove(positions, gameSans, viewPly),
+    [positions, gameSans, viewPly],
+  );
+  const variationLastMove = useMemo(() => {
+    if (!variation) return null;
+    if (variation.viewIndex > 0) {
+      const move = variation.moves[variation.viewIndex - 1];
+      return move ? { from: move.from, to: move.to } : null;
+    }
+    return deriveMove(positions, gameSans, variation.basePly);
+  }, [variation, positions, gameSans]);
+  const boardLastMove = variation ? variationLastMove : gameLastMove;
+
+  const clearVariation = useCallback(() => {
+    cancelVariationSearch(true);
+    setVariation(null);
+    setVariationEval(null);
+  }, [cancelVariationSearch]);
+
+  const selectGamePly = useCallback(
+    (ply: number) => {
+      clearVariation();
+      goTo(ply);
+    },
+    [clearVariation, goTo],
+  );
+
+  const handlePositionMove = useCallback(
+    (from: Square, to: Square, promotion?: PromotionPiece): Move | null => {
+      if (!source || running || !manifest) return null;
+      const currentFen = variation ? variationCurrentFen : positions[viewPly]?.fen ?? null;
+      if (!currentFen) return null;
+
+      const chess = new Chess(currentFen);
+      let move: Move | null = null;
+      try {
+        move = chess.move({ from, to, ...(promotion ? { promotion } : {}) });
+      } catch {
+        return null;
+      }
+      if (!move) return null;
+
+      const variationMove: VariationMove = {
+        san: move.san,
+        from: move.from,
+        to: move.to,
+        ...(move.promotion ? { promotion: move.promotion as PromotionPiece } : {}),
+        fen: chess.fen(),
+      };
+      setVariation((prev) =>
+        appendVariationMove(prev, variation ? variation.basePly : viewPly, variationMove),
+      );
+      return move;
+    },
+    [source, running, manifest, variation, variationCurrentFen, positions, viewPly],
+  );
+
+  const stepVariation = useCallback((delta: number) => {
+    setVariation((prev) => {
+      if (!prev) return prev;
+      const viewIndex = Math.max(0, Math.min(prev.moves.length, prev.viewIndex + delta));
+      return viewIndex === prev.viewIndex ? prev : { ...prev, viewIndex };
+    });
+  }, []);
+
+  const goToVariation = useCallback((index: number) => {
+    setVariation((prev) => {
+      if (!prev) return prev;
+      const viewIndex = Math.max(0, Math.min(prev.moves.length, index));
+      return viewIndex === prev.viewIndex ? prev : { ...prev, viewIndex };
+    });
+  }, []);
+
+  // Evaluate the currently viewed variation position with the same Stockfish
+  // session, but only when a full-game run is not using it. Variation depth is
+  // capped so exploration stays snappy.
+  useEffect(() => {
+    cancelVariationSearch(true);
+    if (!variation || !variationCurrentFen || !canExplore) {
+      return;
+    }
+
+    const fen = variationCurrentFen;
+    const searchDepth = Math.max(1, Math.min(depth, VARIATION_DEPTH_CAP));
+    const token = { cancelled: false, active: false };
+    variationTokenRef.current = token;
+
+    void (async () => {
+      try {
+        const session = await getSession();
+        if (token.cancelled) return;
+        token.active = true;
+        const result = await session.analyze(fen, { depth: searchDepth, multiPv: 1 });
+        token.active = false;
+        if (token.cancelled) return;
+
+        const turn = new Chess(fen).turn();
+        const score = result.info.score
+          ? scoreToWhite(result.info.score, turn)
+          : { cp: 0 };
+        setVariationEval({
+          fen,
+          status: "done",
+          depth: result.info.depth ?? searchDepth,
+          cp: score.cp,
+          ...(score.mate !== undefined ? { mate: score.mate } : {}),
+          bestSan: result.bestmove ? uciToSan(fen, result.bestmove) ?? null : null,
+          pv: pvToSan(fen, result.info.pv ?? []).slice(0, 10),
+        });
+      } catch (cause) {
+        token.active = false;
+        if (token.cancelled) return;
+        setVariationEval({
+          fen,
+          status: "error",
+          error: cause instanceof Error ? cause.message : String(cause),
+        });
+      } finally {
+        if (variationTokenRef.current === token) variationTokenRef.current = null;
+      }
+    })();
+
+    return () => {
+      cancelVariationSearch(true);
+    };
+  }, [variation, variationCurrentFen, canExplore, depth, getSession, cancelVariationSearch]);
+
+  // The panel shows "searching" whenever no finished result exists for the
+  // exact variation FEN on the board; results only ever arrive asynchronously
+  // from the worker, never fabricated in an effect.
+  const variationEvalForBoard = useMemo<VariationEvalState | null>(() => {
+    if (!variation || !variationCurrentFen || !canExplore) return null;
+    if (
+      variationEval &&
+      variationEval.fen === variationCurrentFen &&
+      variationEval.status !== "searching"
+    ) {
+      return variationEval;
+    }
+    return { fen: variationCurrentFen, status: "searching" };
+  }, [variation, variationCurrentFen, canExplore, variationEval]);
+
+  const playVariationBest = useCallback(() => {
+    if (
+      !variation ||
+      !variationCurrentFen ||
+      !variationEvalForBoard ||
+      variationEvalForBoard.fen !== variationCurrentFen ||
+      variationEvalForBoard.status !== "done" ||
+      !variationEvalForBoard.bestSan
+    ) {
+      return;
+    }
+    const nextMove = playVariationSan(variationCurrentFen, variationEvalForBoard.bestSan);
+    if (!nextMove) {
+      toast.error("The engine's move could not be played here.");
+      return;
+    }
+    setVariation((prev) =>
+      appendVariationMove(prev, prev?.basePly ?? variation.basePly, nextMove),
+    );
+  }, [variation, variationCurrentFen, variationEvalForBoard]);
+
+  const coachRow =
+    variation || viewPly <= 0 ? null : rowByPly.get(viewPly - 1) ?? null;
+  const canPlayCoachBest = Boolean(
+    coachRow &&
+      !variation &&
+      source &&
+      !running &&
+      manifest &&
+      coachRow.bestMove !== coachRow.playedMove,
+  );
+
+  const playCoachBest = useCallback(() => {
+    if (!coachRow || variation || running || !source || !manifest) return;
+    const branchPly = viewPly - 1;
+    if (branchPly < 0) return;
+    const fen = positions[branchPly]?.fen;
+    if (!fen) return;
+    const branchMove = playVariationSan(fen, coachRow.bestMove);
+    if (!branchMove) {
+      toast.error("That engine move could not be replayed from this position.");
+      return;
+    }
+    cancelVariationSearch(true);
+    setVariationEval(null);
+    goTo(branchPly);
+    setVariation({ basePly: branchPly, moves: [branchMove], viewIndex: 1 });
+  }, [coachRow, variation, running, source, manifest, viewPly, positions, cancelVariationSearch, goTo]);
+
+  /* ------------------------------- auto start ------------------------------ */
+
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return;
+    if (!manifest || !source || sourceError) return;
+    if (source.kind === "game" && source.sans.length === 0) return;
+    // Defer to a task: the run's first state updates then happen outside the
+    // effect body, and StrictMode's setup→cleanup→setup still leaves one run.
+    const timer = window.setTimeout(() => {
+      if (autoStartedRef.current) return;
+      autoStartedRef.current = true;
+      void startAnalysis();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [autoStart, manifest, source, sourceError, startAnalysis]);
+
+  /* ------------------------------- keyboard -------------------------------- */
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+
+      if (event.key === "Escape" && variation) {
+        event.preventDefault();
+        clearVariation();
+        return;
+      }
+
+      if (variation) {
+        switch (event.key) {
+          case "ArrowLeft":
+            event.preventDefault();
+            stepVariation(-1);
+            break;
+          case "ArrowRight":
+            event.preventDefault();
+            stepVariation(1);
+            break;
+          case "Home":
+            event.preventDefault();
+            goToVariation(0);
+            break;
+          case "End":
+            event.preventDefault();
+            goToVariation(variation.moves.length);
+            break;
+          default:
+            break;
+        }
+        return;
+      }
+
+      switch (event.key) {
+        case "ArrowLeft":
+          event.preventDefault();
+          step(-1);
+          break;
+        case "ArrowRight":
+          event.preventDefault();
+          step(1);
+          break;
+        case "Home":
+          event.preventDefault();
+          goTo(0);
+          break;
+        case "End":
+          event.preventDefault();
+          goTo(Number.MAX_SAFE_INTEGER);
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [step, goTo, variation, clearVariation, stepVariation, goToVariation]);
+
+  /* -------------------------------- board --------------------------------- */
+
+  const boardArrow = useMemo(() => {
     // Sage accent (#82b879 = --primary) so the arrow matches the design
     // tokens used everywhere else on the board.
     const color = "#82b879";
-    const uci = activeRun?.evals[viewPly]?.bestMove;
-    if (uci && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+
+    if (variation) {
+      if (
+        !variationCurrentFen ||
+        !variationEvalForBoard ||
+        variationEvalForBoard.fen !== variationCurrentFen ||
+        variationEvalForBoard.status !== "done"
+      ) {
+        return [];
+      }
+      return arrowFromSan(variationCurrentFen, variationEvalForBoard.bestSan, color);
+    }
+
+    const point = activeRun?.evals[viewPly];
+    if (point?.bestMove && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(point.bestMove)) {
       return [
         {
-          startSquare: uci.slice(0, 2) as Square,
-          endSquare: uci.slice(2, 4) as Square,
+          startSquare: point.bestMove.slice(0, 2) as Square,
+          endSquare: point.bestMove.slice(2, 4) as Square,
           color,
         },
       ];
@@ -653,22 +1074,33 @@ export function AnalysisWorkbench({
 
     // A stored analysis keeps the engine's choice in SAN; resolve it against
     // the position it belongs to so the arrow is as real as the stored move.
-    const row = displayed?.rows[viewPly];
+    const row = rowByPly.get(viewPly);
     const position = positions[viewPly];
     if (!row || !position) return [];
-    try {
-      const move = new Chess(position.fen)
-        .moves({ verbose: true })
-        .find((candidate) => candidate.san === row.bestMove);
-      return move
-        ? [{ startSquare: move.from, endSquare: move.to, color }]
-        : [];
-    } catch {
-      return [];
-    }
-  }, [activeRun, viewPly, displayed, positions]);
+    return arrowFromSan(position.fen, row.bestMove, color);
+  }, [variation, variationCurrentFen, variationEvalForBoard, activeRun, viewPly, rowByPly, positions]);
 
   const bar = useMemo(() => {
+    if (variation) {
+      if (variationEvalForBoard && variationEvalForBoard.fen === variationCurrentFen) {
+        if (
+          variationEvalForBoard.status === "done" ||
+          (variationEvalForBoard.status === "searching" && variationEvalForBoard.cp !== undefined)
+        ) {
+          return {
+            cp: variationEvalForBoard.cp,
+            mate: variationEvalForBoard.mate,
+            live: variationEvalForBoard.status === "searching",
+          };
+        }
+      }
+      return {
+        cp: undefined,
+        mate: undefined,
+        live: variationEvalForBoard?.status === "searching",
+      };
+    }
+
     if (running && activeRun?.live?.live) {
       const live = activeRun.live.live;
       return { cp: live.cp, mate: live.mate, live: true };
@@ -678,18 +1110,33 @@ export function AnalysisWorkbench({
 
     // A stored analysis holds the same evaluations, one row per move: the
     // bar keeps working after a reload without re-running the engine.
+    const nextRow = rowByPly.get(viewPly);
+    if (nextRow) {
+      return { cp: nextRow.evalBefore, mate: nextRow.evalBeforeMate, live: false };
+    }
     const rows = displayed?.rows;
     if (rows && rows.length > 0) {
-      if (viewPly < rows.length) {
-        const row = rows[viewPly];
-        return { cp: row.evalBefore, mate: row.evalBeforeMate, live: false };
-      }
       const last = rows[rows.length - 1];
       return { cp: last.evalAfter, mate: last.evalAfterMate, live: false };
     }
 
     return { cp: undefined, mate: undefined, live: false };
-  }, [running, activeRun, viewPly, displayed]);
+  }, [variation, variationEvalForBoard, variationCurrentFen, running, activeRun, viewPly, displayed, rowByPly]);
+
+  const squareBadges = useMemo<Partial<Record<string, BoardBadge>>>(() => {
+    if (variation || viewPly <= 0 || !gameLastMove) return {};
+    const row = rowByPly.get(viewPly - 1);
+    if (!row) return {};
+    const meta = CLASSIFICATION_META[row.classification];
+    return {
+      [gameLastMove.to]: {
+        symbol: meta.symbol || meta.label,
+        label: meta.label,
+        hint: `${row.playedMove} — ${meta.label}. ${meta.hint}`,
+        className: meta.className,
+      },
+    };
+  }, [variation, viewPly, gameLastMove, rowByPly]);
 
   const liveLine = useMemo(() => {
     const live = activeRun?.live;
@@ -702,11 +1149,31 @@ export function AnalysisWorkbench({
   /**
    * What the engine panel says about the position on the board: the
    * evaluation, the depth it was searched to, the engine's first choice,
-   * its alternatives (MultiPV) and the principal variation. Live runs come
-   * from the raw search; a stored analysis comes from its rows — the same
-   * numbers either way, never invented.
+   * its alternatives (MultiPV) and the principal variation. Live runs and
+   * variations come from the raw search; a stored analysis comes from its
+   * rows — the same numbers either way, never invented.
    */
   const readout = useMemo(() => {
+    if (variation) {
+      if (
+        !variationCurrentFen ||
+        !variationEvalForBoard ||
+        variationEvalForBoard.fen !== variationCurrentFen ||
+        variationEvalForBoard.status !== "done"
+      ) {
+        return null;
+      }
+      return {
+        cp: variationEvalForBoard.cp ?? 0,
+        mate: variationEvalForBoard.mate,
+        depth: variationEvalForBoard.depth ?? 0,
+        bestSan: variationEvalForBoard.bestSan ?? null,
+        marginCp: undefined as number | undefined,
+        alternatives: [] as Array<{ san: string; evalText: string | null }>,
+        pv: variationEvalForBoard.pv ?? [],
+      };
+    }
+
     const position = positions[viewPly];
     if (!position) return null;
 
@@ -735,7 +1202,7 @@ export function AnalysisWorkbench({
       };
     }
 
-    const row = displayed?.rows[viewPly];
+    const row = rowByPly.get(viewPly);
     if (row) {
       return {
         cp: row.evalBefore,
@@ -752,7 +1219,7 @@ export function AnalysisWorkbench({
 
     // Past the last move there is no row of its own; the final position's
     // evaluation is the last move's evaluation after it was played.
-    const last = displayed?.rows[viewPly - 1];
+    const last = rowByPly.get(viewPly - 1);
     if (viewPly > 0 && last) {
       return {
         cp: last.evalAfter,
@@ -766,7 +1233,7 @@ export function AnalysisWorkbench({
     }
 
     return null;
-  }, [positions, viewPly, activeRun, displayed]);
+  }, [variation, variationCurrentFen, variationEvalForBoard, positions, viewPly, activeRun, rowByPly]);
 
   /* -------------------------------- render -------------------------------- */
 
@@ -785,13 +1252,19 @@ export function AnalysisWorkbench({
   const noticeReserve =
     (!manifest ? 130 : 0) + (!dbConfigured ? 145 : 0) + (dbError ? 210 : 0);
   const boardReserve = `calc(13.25rem + ${noticeReserve}px)`;
+  const selectedOutsideList =
+    selectedGameId !== null && !games.some((game) => game.id === selectedGameId);
+
+  const whiteName = source?.kind === "game" ? source.white : undefined;
+  const blackName = source?.kind === "game" ? source.black : undefined;
+  const gameResult = source?.kind === "game" ? source.result : undefined;
 
   return (
     <PageContainer size="wide" className="page-enter pt-4 pb-3 lg:pt-4 lg:pb-3">
       <PageHeader
         className="mb-3"
         title="Game analysis"
-        description="Every eval and classification is real Stockfish output."
+        description="Real Stockfish grades, coaching explanations and custom variations."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {manifest ? (
@@ -878,7 +1351,6 @@ export function AnalysisWorkbench({
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-4">
-
           {/* ------------------------------- board ------------------------------ */}
           {/* `.board-fit` wraps the board AND the control strip under it, so
               the whole unit fits the viewport with no page scroll. The eval
@@ -899,23 +1371,29 @@ export function AnalysisWorkbench({
                 mate={bar.mate}
                 live={bar.live}
                 caption={
-                  running
-                    ? "live"
-                    : viewPly === 0
-                      ? "start"
-                      : `ply ${viewPly}`
+                  variation
+                    ? "variation"
+                    : running
+                      ? "live"
+                      : viewPly === 0
+                        ? "start"
+                        : `ply ${viewPly}`
                 }
               />
               <div className="min-w-0 flex-1">
                 <ChessboardPanel
-                  allowMove={false}
+                  allowMove={canExplore}
                   allowArrows={false}
-                  arrows={bestMoveArrow}
+                  arrows={boardArrow}
+                  fenOverride={boardFen}
+                  lastMoveOverride={boardLastMove}
+                  onPositionMove={handlePositionMove}
+                  squareBadges={squareBadges}
                 />
               </div>
             </div>
 
-            <GameControls />
+            <GameControls onNavigate={clearVariation} />
           </div>
         </div>
 
@@ -931,10 +1409,22 @@ export function AnalysisWorkbench({
         >
           {/* ------------------------------ source ------------------------------ */}
           <Card className="shrink-0">
-            <CardContent className="flex flex-wrap items-center gap-2 pt-4">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <FileText className="size-4 text-primary" aria-hidden="true" />
+                Analyse a game
+              </CardTitle>
+              <CardDescription>
+                Pick a library game, paste a PGN, or evaluate one position.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2.5">
               <Tabs
                 value={tab}
-                onValueChange={(value) => setTab(value as Tab)}
+                onValueChange={(value) => {
+                  clearVariation();
+                  setTab(value as Tab);
+                }}
               >
                 <TabsList>
                   <TabsTrigger value="library">Library game</TabsTrigger>
@@ -944,7 +1434,7 @@ export function AnalysisWorkbench({
               </Tabs>
 
               {tab === "library" ? (
-                games.length === 0 ? (
+                games.length === 0 && !selectedGameId ? (
                   <p className="text-xs text-muted-foreground">
                     No games yet —{" "}
                     <Link
@@ -958,15 +1448,25 @@ export function AnalysisWorkbench({
                 ) : (
                   <Select
                     value={selectedGameId ?? ""}
-                    onValueChange={(value) => setSelectedGameId(value)}
+                    onValueChange={(value) => {
+                      clearVariation();
+                      setSelectedGameId(value);
+                    }}
                   >
                     <SelectTrigger
-                      className="h-9 w-full min-w-56 sm:w-72"
+                      className="h-9 w-full"
                       aria-label="Choose a game from your library"
                     >
                       <SelectValue placeholder="Choose a game" />
                     </SelectTrigger>
                     <SelectContent>
+                      {selectedOutsideList && selectedGameId ? (
+                        <SelectItem value={selectedGameId}>
+                          {detailForSelected?.game
+                            ? `${detailForSelected.game.whitePlayer} vs ${detailForSelected.game.blackPlayer} · ${detailForSelected.game.result} · ${detailForSelected.game.totalMoves} moves`
+                            : "Game from link"}
+                        </SelectItem>
+                      ) : null}
                       {games.map((game) => (
                         <SelectItem key={game.id} value={game.id}>
                           {game.white} vs {game.black} · {game.result} ·{" "}
@@ -989,7 +1489,10 @@ export function AnalysisWorkbench({
                   <Textarea
                     id="analysis-pgn"
                     value={pgnText}
-                    onChange={(event) => setPgnText(event.target.value)}
+                    onChange={(event) => {
+                      clearVariation();
+                      setPgnDraft(event.target.value);
+                    }}
                     placeholder={'[Event "Casual game"]\n[White "Alice"]\n[Black "Bob"]\n\n1. e4 e5 2. Nf3 Nc6 *'}
                     className="min-h-20 w-full shrink-0 font-mono text-xs"
                     spellCheck={false}
@@ -1008,9 +1511,12 @@ export function AnalysisWorkbench({
                   <Input
                     id="analysis-fen"
                     value={fenText}
-                    onChange={(event) => setFenText(event.target.value)}
+                    onChange={(event) => {
+                      clearVariation();
+                      setFenText(event.target.value);
+                    }}
                     placeholder="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-                    className="h-9 w-full min-w-56 shrink-0 font-mono text-xs sm:w-80"
+                    className="h-9 w-full font-mono text-xs"
                     spellCheck={false}
                   />
                 </>
@@ -1022,7 +1528,7 @@ export function AnalysisWorkbench({
                 </p>
               ) : null}
 
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Label htmlFor="analysis-depth" className="text-xs text-muted-foreground">
                   Depth
                 </Label>
@@ -1030,7 +1536,7 @@ export function AnalysisWorkbench({
                   value={String(depth)}
                   onValueChange={(value) => setDepth(Number(value))}
                 >
-                  <SelectTrigger id="analysis-depth" className="h-8 w-28">
+                  <SelectTrigger id="analysis-depth" className="h-8 w-24">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1042,63 +1548,70 @@ export function AnalysisWorkbench({
                   </SelectContent>
                 </Select>
 
-                {running ? (
-                  <Button type="button" variant="destructive" onClick={stopAnalysis}>
-                    <StopIcon className="size-3.5" aria-hidden="true" />
-                    Stop
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    onClick={() => void startAnalysis()}
-                    disabled={!source || !manifest || Boolean(sourceError)}
-                  >
-                    <Play className="size-3.5" aria-hidden="true" />
-                    {activeRun ? "Analyse again" : "Start analysis"}
-                  </Button>
-                )}
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void saveAnalysis()}
-                  disabled={!canSave || saving}
-                >
-                  {saving ? (
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  {running ? (
+                    <Button type="button" variant="destructive" size="sm" onClick={stopAnalysis}>
+                      <StopIcon className="size-3.5" aria-hidden="true" />
+                      Stop
+                    </Button>
                   ) : (
-                    <Save className="size-3.5" aria-hidden="true" />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void startAnalysis()}
+                      disabled={!source || !manifest || Boolean(sourceError)}
+                    >
+                      <Play className="size-3.5" aria-hidden="true" />
+                      {activeRun ? "Analyse again" : "Start analysis"}
+                    </Button>
                   )}
-                  Save to library
-                </Button>
 
-                {stored && hasLiveRows ? (
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setLoadedKey(showStored ? null : sourceKey)}
+                    size="sm"
+                    onClick={() => void saveAnalysis()}
+                    disabled={!canSave || saving}
                   >
-                    <Database className="size-3.5" aria-hidden="true" />
-                    {showStored ? "Show this run" : "Show stored analysis"}
+                    {saving ? (
+                      <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Save className="size-3.5" aria-hidden="true" />
+                    )}
+                    Save
                   </Button>
-                ) : null}
-
-                {source?.kind === "game" && !source.gameId ? (
-                  <p className="w-full text-xs text-muted-foreground">
-                    Ad-hoc analyses are not saved — import the PGN into your
-                    library to keep one.
-                  </p>
-                ) : null}
-                {source?.kind === "position" ? (
-                  <p className="w-full text-xs text-muted-foreground">
-                    A single position is evaluated but never stored; an
-                    analysis needs a game from your library.
-                  </p>
-                ) : null}
+                </div>
               </div>
+
+              {stored && hasLiveRows ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setLoadedKey(showStored ? null : sourceKey)}
+                >
+                  <Database className="size-3.5" aria-hidden="true" />
+                  {showStored ? "Show this run" : "Show stored analysis"}
+                </Button>
+              ) : null}
+
+              {source?.kind === "game" && !source.gameId ? (
+                <p className="w-full text-xs text-muted-foreground">
+                  Ad-hoc analyses are not saved — import the PGN into your
+                  library to keep one.
+                </p>
+              ) : null}
+              {source?.kind === "position" ? (
+                <p className="w-full text-xs text-muted-foreground">
+                  A single position is evaluated but never stored; an
+                  analysis needs a game from your library.
+                </p>
+              ) : null}
             </CardContent>
           </Card>
-          {/* --------------------------- engine panel --------------------------- */}
+
+          {/* --------------------------- engine status --------------------------- */}
           <Card className="shrink-0">
             <CardContent className="flex flex-col gap-2 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1107,7 +1620,7 @@ export function AnalysisWorkbench({
                 </p>
                 {activeRun?.identity ? (
                   <span className="font-mono text-xs text-muted-foreground">
-                    {activeRun.identity.name} · {activeRun.identity.author}
+                    {activeRun.identity.name}
                   </span>
                 ) : null}
               </div>
@@ -1139,7 +1652,7 @@ export function AnalysisWorkbench({
               ) : null}
 
               {readout ? (
-                <div className="flex flex-col gap-1 rounded-md border border-border bg-surface-sunken px-2.5 py-2">
+                <div className="flex flex-col gap-1 rounded-lg border border-border bg-surface-sunken px-2.5 py-2">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums">
                     <span className="text-foreground">
                       {formatEval(readout.cp, readout.mate)}
@@ -1193,122 +1706,88 @@ export function AnalysisWorkbench({
             </CardContent>
           </Card>
 
-          {/* --------------------------- game review ---------------------------- */}
-          <Card className="min-h-0 lg:max-h-[45%] lg:overflow-y-auto">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm">Game review</CardTitle>
+          {/* ----------------------------- report ------------------------------ */}
+          <Card className="shrink-0">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <FileText className="size-4 text-primary" aria-hidden="true" />
+                Game report
+              </CardTitle>
               <CardDescription>
-                Estimates from centipawn loss — see docs/CLASSIFICATION.md
+                Accuracy, every move grade and the game&apos;s turning points.
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-md border border-border bg-surface p-2">
-                  <p className="text-xs text-muted-foreground">White</p>
-                  <p className="font-mono text-lg tabular-nums">
-                    {displayed && judgedSides.white
-                      ? displayed.white.toFixed(1)
-                      : "–"}
-                    <span className="text-xs text-muted-foreground">%</span>
-                  </p>
-                </div>
-                <div className="rounded-md border border-border bg-surface p-2">
-                  <p className="text-xs text-muted-foreground">Black</p>
-                  <p className="font-mono text-lg tabular-nums">
-                    {displayed && judgedSides.black
-                      ? displayed.black.toFixed(1)
-                      : "–"}
-                    <span className="text-xs text-muted-foreground">%</span>
-                  </p>
-                </div>
-              </div>
-
-              <p className="font-mono text-xs text-muted-foreground">
-                {displayed
-                  ? `depth ${displayed.depth} · ${displayed.engine ?? "engine unknown"}`
-                  : "no analysis yet"}
-              </p>
-
-              {displayed?.opening?.name ? (
-                <p className="text-xs text-muted-foreground">
-                  {displayed.opening.eco ? `${displayed.opening.eco} · ` : ""}
-                  {displayed.opening.name}
+            <CardContent>
+              {displayed ? (
+                <AnalysisReport
+                  rows={displayed.rows}
+                  whiteAccuracy={displayed.white}
+                  blackAccuracy={displayed.black}
+                  judgedSides={judgedSides}
+                  whiteName={whiteName}
+                  blackName={blackName}
+                  result={gameResult}
+                  opening={displayed.opening}
+                  engine={displayed.engine}
+                  depth={displayed.depth}
+                  partial={displayed.partial}
+                  positionOnly={source?.kind === "position"}
+                  classificationVersion={displayed.classificationVersion}
+                  criticalPositions={displayed.critical}
+                  sans={gameSans}
+                  rowByPly={rowByPly}
+                  onSelectPly={selectGamePly}
+                />
+              ) : (
+                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs leading-relaxed text-muted-foreground">
+                  Start an analysis to see both players&apos; accuracy, the full
+                  count of brilliant, best, good, inaccuracy, mistake and
+                  blunder grades, and the critical moments of the game.
                 </p>
-              ) : null}
-
-              {displayed && displayed.classificationVersion < CLASSIFICATION_VERSION ? (
-                <p className="rounded-md border border-info/40 bg-info/10 px-2.5 py-1.5 text-xs text-info">
-                  Saved with classification rules v
-                  {displayed.classificationVersion} — the current rules are v
-                  {CLASSIFICATION_VERSION}. Re-run the analysis to re-grade
-                  these moves.
-                </p>
-              ) : null}
-
-              {displayed?.partial ? (
-                <p className="text-xs text-warning">
-                  Partial: only the positions actually searched are classified.
-                </p>
-              ) : null}
-
-              <ClassificationSummary rows={displayed?.rows ?? []} />
-
-              {criticalMoments.length > 0 ? (
-                <div className="flex flex-col gap-1.5">
-                  <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                    <Crosshair className="size-3.5 text-warning" aria-hidden="true" />
-                    Critical positions
-                    <span className="font-mono tabular-nums text-dim">
-                      {displayed?.critical.length}
-                    </span>
-                  </p>
-                  <ul className="flex flex-col gap-0.5">
-                    {criticalMoments.map((moment) => (
-                      <li key={moment.ply}>
-                        <button
-                          type="button"
-                          onClick={() => goTo(moment.ply + 1)}
-                          title={`Evaluation moved ${(moment.swing / 100).toFixed(2)} pawns for ${moment.swing > 0 ? "White" : "Black"}`}
-                          className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs transition-colors hover:bg-accent"
-                        >
-                          <span className="w-10 shrink-0 font-mono text-muted-foreground">
-                            {Math.floor(moment.ply / 2) + 1}
-                            {moment.ply % 2 === 0 ? "." : "…"}
-                          </span>
-                          <span className="font-mono text-foreground">
-                            {moment.san ?? `ply ${moment.ply}`}
-                          </span>
-                          {moment.row ? (
-                            <ClassificationBadge
-                              compact
-                              classification={moment.row.classification}
-                            />
-                          ) : null}
-                          <span className="ml-auto font-mono tabular-nums text-muted-foreground">
-                            {moment.swing > 0 ? "+" : ""}
-                            {(moment.swing / 100).toFixed(2)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  {(displayed?.critical.length ?? 0) > criticalMoments.length ? (
-                    <p className="text-xs text-dim">
-                      …and {displayed!.critical.length - criticalMoments.length}{" "}
-                      more in the move list.
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
+              )}
             </CardContent>
           </Card>
 
+          {/* ------------------------------ coach ------------------------------ */}
+          <AnalysisCoach
+            row={coachRow}
+            openingName={displayed?.opening?.name}
+            emptyMessage={
+              variation
+                ? "You are exploring a trial variation. Discard it (or press Escape) to return to the game and its coach."
+                : running
+                  ? "The coach fills in as the engine grades moves."
+                  : viewPly === 0
+                    ? "Step forward to a played move — the coach explains the move that led to the position on the board."
+                    : undefined
+            }
+            onPlayBest={playCoachBest}
+            canPlayBest={canPlayCoachBest}
+          />
+
+          {/* --------------------------- variations ---------------------------- */}
+          <VariationExplorer
+            variation={variation}
+            basePly={variation?.basePly ?? viewPly}
+            baseFen={variationBaseFen}
+            currentFen={variationCurrentFen}
+            canExplore={canExplore}
+            disabledReason={exploreDisabledReason}
+            evalState={variationEvalForBoard}
+            evalDepthCap={Math.min(depth, VARIATION_DEPTH_CAP)}
+            onStep={stepVariation}
+            onGoTo={goToVariation}
+            onDiscard={clearVariation}
+            onPlayBest={playVariationBest}
+          />
+
+          {/* ----------------------------- move list --------------------------- */}
           <AnalysisMoveTable
-            className="min-h-40 max-h-[24rem] flex-1 lg:max-h-none"
-            sans={source?.kind === "game" ? source.sans : []}
+            className="min-h-40 max-h-[24rem] shrink-0 lg:max-h-none"
+            sans={gameSans}
             rows={displayed?.rows ?? []}
-            selectedPly={viewPly}
-            onSelect={goTo}
+            selectedPly={variation ? variation.basePly : viewPly}
+            onSelect={selectGamePly}
             analysing={running}
           />
         </aside>

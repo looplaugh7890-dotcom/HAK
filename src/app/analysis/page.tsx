@@ -31,6 +31,19 @@ function readEngineManifest(): EngineManifest | null {
   }
 }
 
+interface AnalysisPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** Cheap deterministic key so a query change remounts the workbench state. */
+function hashText(text: string): string {
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) {
+    hash = ((hash << 5) + hash + text.charCodeAt(i)) | 0;
+  }
+  return (hash >>> 0).toString(36);
+}
+
 /**
  * `/analysis` — Stockfish workbench.
  *
@@ -38,8 +51,14 @@ function readEngineManifest(): EngineManifest | null {
  * the library picker (server-rendered from the owner's games) and the engine
  * manifest, so a missing database still leaves a fully working ad-hoc
  * analysis tool.
+ *
+ * Direct links from Play, Replay and Multiplayer arrive as
+ * `?gameId=<id>&auto=1`, `?pgn=<encoded>&auto=1` or, for long PGNs parked in
+ * sessionStorage, `?storedPgn=1&auto=1`; `AnalysisWorkbench` loads the source
+ * and starts the run once the manifest and source are ready.
  */
-export default async function AnalysisPage() {
+export default async function AnalysisPage({ searchParams }: AnalysisPageProps) {
+  const params = await searchParams;
   const manifest = readEngineManifest();
   const dbConfigured = isDatabaseConfigured();
 
@@ -59,12 +78,30 @@ export default async function AnalysisPage() {
     }
   }
 
+  const rawGameId = typeof params.gameId === "string" ? params.gameId.trim() : "";
+  const initialGameId = /^[0-9a-f]{24}$/i.test(rawGameId) ? rawGameId : null;
+  const rawPgn = typeof params.pgn === "string" ? params.pgn : "";
+  // The URL is not a database: cap absurd inputs instead of reflecting them.
+  const initialPgn = rawPgn.trim() ? rawPgn.slice(0, 30_000) : null;
+  const initialStoredPgn = params.storedPgn === "1";
+  const autoStart = params.auto === "1";
+  const linkKey = [
+    initialGameId ?? "no-game",
+    initialPgn ? hashText(initialPgn) : initialStoredPgn ? "stored" : "no-pgn",
+    autoStart ? "auto" : "manual",
+  ].join(":");
+
   return (
     <AnalysisWorkbench
+      key={linkKey}
       games={games}
       dbConfigured={dbConfigured}
       dbError={dbError}
       manifest={manifest}
+      initialGameId={initialGameId}
+      initialPgn={initialPgn}
+      initialStoredPgn={initialStoredPgn}
+      autoStart={autoStart}
     />
   );
 }

@@ -261,7 +261,49 @@ public/engine/         Stockfish WASM + licence/source pointers (tracked in
     written to the database, so it disappears when the room is evicted or the
     server restarts.
 
+## Analysis upgrade — report, coaching, variations, resign, "Analyse this game"
+
+The `/analysis` page received a full UX upgrade. All numbers below come from a
+real Stockfish WASM search (D11/D18) — nothing is invented.
+
+- **Classification report** (`src/lib/analysis/report.ts`): after a run, a card
+  shows formatted counts of every classification — book, best, great, brilliant,
+  excellent, good, inaccuracy, mistake, blunder, forced — each with White,
+  Black and Total columns, plus a total row. Critical moments (swings ≥ 150cp)
+  are retained.
+- **Accuracy cards**: per-side accuracy estimates from centipawn loss
+  (`docs/CLASSIFICATION.md`).
+- **Coaching explanations** (`src/lib/analysis/coach.ts`): one-line teaching
+  notes per move derived strictly from real analysis fields (eval change, best
+  move, classification, terminal state) — never invented tactics.
+- **Variation explorer** (`src/lib/analysis/variation.ts`): custom move
+  calculation on the board through a controlled board (FEN override, last move,
+  square badges). Variations never mutate the analysed game; moving from an
+  earlier view truncates the future branch. Engine evaluation reuses the
+  existing Stockfish session only when a full-game run is not active, capped at
+  depth 12.
+- **Move-grade pointers/badges**: classifications are shown above board moves
+  and squares (badges) and alongside each move in the move list, with keyboard
+  variation navigation.
+- **Local resign**: `/play` has a Resign action with confirmation. Resigning
+  sets an overlay ("resigned") that overrides the result/reason to Resignation,
+  disables the board, and shows an inline “Analyse this game” button.
+- **“Analyse this game” CTA**: finished games — local mate/draw/resign, replay
+  of a library game, or a multiplayer game that ended by checkmate, draw,
+  leave, timeout or opponent going offline — show a prominent button that
+  navigates to `/analysis` and auto-starts analysis. Direct links:
+  `/analysis?gameId=<id>&auto=1` for library games,
+  `/analysis?pgn=<encoded>&auto=1` for local/multiplayer PGNs, and
+  `/analysis?storedPgn=1&auto=1` for PGNs over 3500 characters (held in
+  `sessionStorage` under `hak_analysis_pgn`).
+- **Prominent multiplayer chat**: a header “Chat” button scrolls the chat card
+  into view and focuses the input; the chat card sits above the move list and
+  its log scrolls by `scrollTop` only (never page scroll). Finished, aborted
+  and opponent-offline room states all show the “Analyse this game” CTA.
+
 ## Licensing
+
+Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
 
 Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
 

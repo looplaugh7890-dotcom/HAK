@@ -732,3 +732,28 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
   days, the tagged `.v2` filenames are required for clients that loaded the
   original worker before the fix. A 404 after redeploy means the deployment
   is still on an old build or not serving `public/`.
+
+## D19 — Analysis upgrade: report, coach, variation explorer, resign and CTA
+
+### Analysis report and coaching
+
+- `src/lib/analysis/report.ts` computes classification counts purely from `AnalysisRow[]`, showing all 10 labels (`book`, `best`, `great`, `brilliant`, `excellent`, `good`, `inaccuracy`, `mistake`, `blunder`, `forced`) in canonical order with White/Black/Total columns and a total row. It is the single source for both the move-list badges and the report card, so the counts never drift from what is rendered above each move. `AnalysisReport` retains critical moments (positions with `swing ≥ 150cp`).
+- `src/lib/analysis/coach.ts` derives coaching explanations strictly from real `AnalysisRow` fields — `evalBefore`, `evalAfter`, `bestSan`, `loss`, `classification`, `terminal` — never inventing tactics or material. `formatEvalText` maps a mate score (`-M3`) by sign; `moveLabel` pairs a classification with its symbol (`blunder` → `??`, `brilliant` → `!!`); `coachForMove` produces a one-line teaching summary per move.
+- `AnalysisWorkbench` renders the report and coach cards below the board with persistent rail widths (`lg:grid-cols-[minmax(0,1fr)_20rem]`, `xl:grid-cols-[minmax(0,1fr)_22rem]`) and unchanged `.board-fit` reserve (`calc(13.25rem + noticeReserve)`). No board sizing change: Play, Analysis, Multiplayer, Replay and focus mode all keep their verified sizes.
+
+### Variation explorer
+
+- `src/lib/analysis/variation.ts` holds `VariationState { basePly, moves, viewIndex }` with `playVariationMove`, `playVariationSan`, `variationFen`, `appendVariationMove`, `formatVariationLine`. Variations never mutate the analysed game; moving from an earlier view truncates the future branch (`moves.splice(viewIndex + 1)`).
+- `VariationExplorer` uses the controlled `ChessboardPanel` (`fenOverride`, `lastMoveOverride`, `onPositionMove`, `squareBadges`). Evaluation reuses the existing Stockfish session only when a full-game analysis is not running, capped at `Math.min(depth, 12)`, and custom moves are disabled while a full run is in progress. Keyboard left/right navigation plus an inline board barlet let users explore branches without leaving the analysed game.
+
+### Direct "Analyse this game" CTA
+
+- `src/lib/analysis/links.ts` builds direct links: `/analysis?gameId=<id>&auto=1` for library games, `/analysis?pgn=<encoded>&auto=1` for local/multiplayer PGNs, and `/analysis?storedPgn=1&auto=1` for PGNs over 3500 characters (stored in `sessionStorage` under `hak_analysis_pgn`). Auto-start runs once per mount, only after the engine manifest and source are available, deferred through `setTimeout` outside effect bodies so StrictMode cannot double-start it.
+- `/play` gained local resign: an overlay (`resigned: "w" | "b" | null`) overrides the result/reason to Resignation, disables the board, and shows a confirm dialog. `GameControls` exposes optional `onResign`/`onNavigate`. Finished local games (mate/draw/resign) render an inline “Analyse this game” button that navigates to `/analysis` and auto-starts. Replay got a full-width “Analyse this game” link.
+- Multiplayer finish/abort/opponent-offline states all render the CTA using `analysisPgnHref(state.pgn)`. Chat was made prominent (header “Chat” button scrolls the chat card into view and focuses the input; chat card moved above Moves; log scrolls by `scrollTop` only).
+
+### Docs and verification
+
+- `docs/CLASSIFICATION.md` documents the report's totals and accuracy cards; `docs/ROADMAP.md` marks Phase 4 analysis enhancement complete; `README.md` documents the resign/CTA flow and prominent chat.
+- Tests: `tests/analysis-report.test.ts`, `tests/analysis-coach.test.ts`, `tests/analysis-variation.test.ts`, `tests/analysis-links-local-pgn.test.ts`.
+- Verified: `npx tsc --noEmit`, `npm run lint`, `npm test` (101/101), `npm run build`, local engine-check 6/6.

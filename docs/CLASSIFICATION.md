@@ -158,6 +158,16 @@ UI can therefore tell when a stored analysis predates the current rules,
 and re-running the analysis overwrites the record with fresh labels —
 re-analysis is the deliberate path, silent re-grading never happens.
 
+## Report counts
+
+After a run the Analysis card shows a formatted count of every classification
+in canonical order — book, best, great, brilliant, excellent, good,
+inaccuracy, mistake, blunder, forced — each with White, Black and Total
+columns plus a total row. The counts are computed purely from the analysis
+rows by `src/lib/analysis/report.ts`, so the numbers in the report match the
+badges shown above every move. Critical moments (positions with `swing ≥ 150cp`)
+are retained alongside the counts.
+
 ## Accuracy
 
 Per move, with `σ = 60` centipawns:
