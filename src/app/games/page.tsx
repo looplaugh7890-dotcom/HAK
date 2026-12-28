@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Library, Plus, Search, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Library, Plus, Search } from "lucide-react";
 import { connectDB, isDatabaseConfigured } from "@/lib/mongodb";
 import { getOwnerId } from "@/lib/owner";
 import { listGamesForOwner, type GameSummary, type ListGamesResult } from "@/lib/api/games";
 import { listGamesSchema, RESULT_VALUES } from "@/lib/validation/games";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { EmptyState, NoticeCard } from "@/components/layout/States";
 import { DeleteGameButton } from "@/components/games/DeleteGameButton";
 
 export const metadata: Metadata = { title: "My Games" };
@@ -61,70 +63,56 @@ export default async function GamesPage({ searchParams }: PageProps) {
   const page = data?.page ?? 1;
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">My Games</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your chess library: search, replay, export and delete saved games.
-          </p>
-        </div>
-        <Button type="button" size="sm" asChild>
-          <Link href="/import">
-            <Plus className="size-3.5" />
-            Import PGN
-          </Link>
-        </Button>
-      </header>
+    <PageContainer size="default" className="page-enter max-w-5xl">
+      <PageHeader
+        title="My Games"
+        badge={
+          <Badge variant="outline" className="gap-1.5">
+            <Library className="size-3" aria-hidden="true" />
+            Library
+          </Badge>
+        }
+        description="Your chess library: search, replay, export and delete saved games."
+        actions={
+          <Button type="button" size="sm" asChild>
+            <Link href="/import">
+              <Plus className="size-3.5" />
+              Import PGN
+            </Link>
+          </Button>
+        }
+      />
 
-      {!configured ? (
-        <Card className="border-warning/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TriangleAlert className="size-4 text-warning" aria-hidden="true" />
-              Database not configured
-            </CardTitle>
-            <CardDescription>
-              Set <span className="font-mono">MONGODB_URI</span> in{" "}
-              <span className="font-mono">.env.local</span> to save and list games.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              Importing, listing and replay all depend on MongoDB — nothing is stored in
-              your browser instead. PGN validation still runs without it.
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
+      <div className="mt-5 space-y-4">
+        {!configured ? (
+          <NoticeCard tone="warning" title="Database not configured">
+            Set <span className="font-mono">MONGODB_URI</span> in{" "}
+            <span className="font-mono">.env.local</span> to save and list games.
+            Importing, listing and replay all depend on MongoDB — nothing is stored in
+            your browser instead. PGN validation still runs without it.
+          </NoticeCard>
+        ) : null}
 
-      {configured && !ownerId ? <EmptyLibrary /> : null}
+        {configured && !ownerId ? <EmptyLibrary /> : null}
 
-      {configured && ownerId && failure ? (
-        <Card className="border-destructive/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TriangleAlert className="size-4 text-destructive" aria-hidden="true" />
-              {failure.title}
-            </CardTitle>
-            <CardDescription>The rest of the app is unaffected.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 p-3 font-mono text-xs text-destructive">
+        {configured && ownerId && failure ? (
+          <NoticeCard tone="error" title={failure.title}>
+            The rest of the app is unaffected.
+            <span className="mt-2 block rounded-lg border border-destructive/30 bg-destructive/10 p-3 font-mono text-xs text-destructive">
               {failure.message}
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
+            </span>
+          </NoticeCard>
+        ) : null}
+      </div>
 
       {configured && ownerId && !failure ? (
         <>
           <form
             method="get"
-            className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface p-2"
+            className="panel mb-4 flex flex-wrap items-center gap-2 rounded-2xl p-2.5"
           >
-            <label className="flex min-w-52 flex-1 items-center gap-2 rounded-md border border-border bg-background px-2.5">
-              <Search className="size-4 text-muted-foreground" aria-hidden="true" />
+            <label className="flex min-w-52 flex-1 items-center gap-2 rounded-lg border border-border bg-surface-sunken px-2.5 transition-colors focus-within:border-primary/50">
+              <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <input
                 type="search"
                 name="q"
@@ -139,7 +127,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
               name="result"
               defaultValue={query.result ?? ""}
               aria-label="Filter by result"
-              className="h-9 rounded-md border border-border bg-background px-2 text-sm outline-none"
+              className="h-9 rounded-lg border border-border bg-surface-sunken px-2.5 text-sm outline-none transition-colors focus:border-primary/50"
             >
               <option value="">Any result</option>
               {RESULT_VALUES.map((value) => (
@@ -161,25 +149,29 @@ export default async function GamesPage({ searchParams }: PageProps) {
 
           {data && data.games.length === 0 ? (
             hasFilters ? (
-              <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
-                <p className="text-sm font-medium">No games match your filters</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Try a different search term or clear the result filter.
-                </p>
-              </div>
+              <EmptyState
+                icon={Search}
+                title="No games match your filters"
+                description="Try a different search term or clear the result filter."
+                action={
+                  <Button type="button" size="sm" variant="outline" asChild>
+                    <Link href="/games">Clear filters</Link>
+                  </Button>
+                }
+              />
             ) : data.total > 0 ? (
               // A past-the-end page number: the library is not empty, this
               // page simply has nothing on it.
-              <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
-                <p className="text-sm font-medium">No games on this page</p>
-                <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-                  You have {data.total} game{data.total === 1 ? "" : "s"} — page{" "}
-                  {page} is past the end of the list.
-                </p>
-                <Button type="button" size="sm" className="mt-4" asChild>
-                  <Link href="/games">Back to the first page</Link>
-                </Button>
-              </div>
+              <EmptyState
+                icon={Library}
+                title="No games on this page"
+                description={`You have ${data.total} game${data.total === 1 ? "" : "s"} — page ${page} is past the end of the list.`}
+                action={
+                  <Button type="button" size="sm" asChild>
+                    <Link href="/games">Back to the first page</Link>
+                  </Button>
+                }
+              />
             ) : (
               <EmptyLibrary />
             )
@@ -222,7 +214,7 @@ export default async function GamesPage({ searchParams }: PageProps) {
           ) : null}
         </>
       ) : null}
-    </div>
+    </PageContainer>
   );
 }
 
@@ -250,7 +242,7 @@ function PageLink({
     return (
       <span
         aria-disabled="true"
-        className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-3 text-sm text-muted-foreground/50"
+        className="inline-flex h-8 items-center gap-1 rounded-lg border border-border px-3 text-sm text-muted-foreground/50"
       >
         {children}
         {label}
@@ -261,7 +253,7 @@ function PageLink({
     <Link
       href={href}
       aria-label={label}
-      className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-surface px-3 text-sm transition-colors hover:bg-surface-raised"
+      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-3 text-sm shadow-[0_1px_0_0_rgb(255_255_255/0.04)_inset] transition-colors hover:border-primary/40 hover:bg-secondary"
     >
       {children}
       {label}
@@ -286,7 +278,7 @@ function GameRow({ game }: { game: GameSummary }) {
   const label = `${game.white} versus ${game.black}`;
 
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface px-4 py-3 transition-colors hover:border-primary/40">
+    <li className="panel panel-hover flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3">
       <div className="min-w-0 flex-1 basis-56">
         <p className="truncate text-sm font-medium">{label}</p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -313,19 +305,18 @@ function GameRow({ game }: { game: GameSummary }) {
 
 function EmptyLibrary() {
   return (
-    <div className="rounded-lg border border-dashed border-border px-4 py-10 text-center">
-      <Library className="mx-auto mb-3 size-6 text-muted-foreground" aria-hidden="true" />
-      <p className="text-sm font-medium">Your library is empty</p>
-      <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-        Import a PGN file or paste a game record to keep it here for replay, search and
-        export.
-      </p>
-      <Button type="button" size="sm" className="mt-4" asChild>
-        <Link href="/import">
-          <Plus className="size-3.5" />
-          Import your first game
-        </Link>
-      </Button>
-    </div>
+    <EmptyState
+      icon={Library}
+      title="Your library is empty"
+      description="Import a PGN file or paste a game record to keep it here for replay, search and export."
+      action={
+        <Button type="button" size="sm" asChild>
+          <Link href="/import">
+            <Plus className="size-3.5" />
+            Import your first game
+          </Link>
+        </Button>
+      }
+    />
   );
 }

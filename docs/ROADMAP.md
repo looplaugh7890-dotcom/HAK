@@ -139,6 +139,27 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       players with authoritative rollback and clock handover, ephemeral
       room chat (plain text, 280 chars, last 50 replayed, in memory only)
 
+## Puzzles and premium UI · **done** (D21)
+
+- [x] `/puzzles` mate-puzzle trainer: 12 curated puzzles with easy (600–1199),
+      medium (1200–1799) and hard (1800+) rating bands; all lines replayed with
+      `chess.js`, verified with Stockfish depth 12 and brute-force checked for
+      forced checking mate in the exact length (`tests/puzzles.test.ts`)
+- [x] Fully controlled solver board: scripted defence auto-replies, final ply
+      accepts any legal mating move (`isMatingMove`), wrong moves rejected and
+      counted, two-stage hints, show solution/reset/prev/next, queue and
+      solved counts; progress persisted locally in `chessverse-puzzles`
+      (hydrated via `useSyncExternalStore`)
+- [x] Puzzle nav item under Play and dashboard `PuzzleSpotlight` with real
+      band counts and rating ranges
+- [x] Premium UI refresh: obsidian/emerald tokens with porcelain light theme,
+      `.panel` sheen surfaces, checker-fade hero, refined buttons/badges/
+      dialogs/cards/sidebar/player cards; shared `PageHeader`/`PageContainer`/
+      `EmptyState`/`NoticeCard` applied across dashboard, settings, games,
+      import, multiplayer and board studio (board sizing untouched)
+- [ ] More puzzles and user-rated dynamic puzzle Elo — **todo** (ratings are
+      curated estimates today)
+
 ## Phase 6 — Polish · **todo**
 
 - [ ] Custom piece-set upload (ZIP) — labelled Phase 6 in Board Studio today

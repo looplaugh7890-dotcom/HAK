@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import {
   LayoutDashboard,
   Swords,
+  Puzzle,
   BrainCircuit,
   Library,
   FileInput,
@@ -53,6 +54,7 @@ const NAV_GROUPS: Array<{ label?: string; items: NavItem[] }> = [
     label: "Play",
     items: [
       { href: "/play", label: "Play Chess", icon: Swords },
+      { href: "/puzzles", label: "Puzzles", icon: Puzzle },
       { href: "/multiplayer", label: "Multiplayer", icon: Users },
     ],
   },
@@ -113,16 +115,16 @@ function NavItemLink({
       title={item.label}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "nav-item group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors duration-150",
+        "nav-item group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-all duration-150",
         active
-          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-          : "text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+          ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground shadow-[inset_0_1px_0_0_rgb(255_255_255/0.04),0_8px_20px_-16px_rgb(0_0_0/0.8),0_0_0_1px_color-mix(in_srgb,var(--primary)_14%,transparent)]"
+          : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
       )}
     >
       {active ? (
         <span
           aria-hidden="true"
-          className="absolute left-0 top-1/2 h-4.5 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary"
+          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-sidebar-primary shadow-[0_0_12px_color-mix(in_srgb,var(--primary)_70%,transparent)]"
         />
       ) : null}
       <Icon
@@ -149,7 +151,7 @@ function NavList({
       {NAV_GROUPS.map((group) => (
         <div key={group.label ?? "root"} className="flex flex-col gap-1">
           {group.label ? (
-            <p className="nav-group-label px-2.5 text-xs font-medium uppercase tracking-wider text-dim">
+            <p className="nav-group-label px-2.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim/90">
               {group.label}
             </p>
           ) : null}
@@ -176,15 +178,17 @@ function Brand() {
     >
       <span
         aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-lg leading-none text-primary-foreground shadow-[0_2px_10px_-4px_color-mix(in_oklch,var(--primary)_60%,transparent)]"
+        className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--primary)_26%,transparent),color-mix(in_srgb,var(--primary)_6%,transparent))] text-lg leading-none text-primary shadow-[0_1px_0_0_rgb(255_255_255/0.12)_inset,0_10px_22px_-12px_color-mix(in_srgb,var(--primary)_75%,transparent)]"
       >
         <span className="-mt-0.5">♞</span>
       </span>
-      <span className="brand-text flex items-baseline gap-1.5">
-        <span className="text-[15px] font-semibold tracking-tight text-foreground">
+      <span className="brand-text flex min-w-0 flex-col">
+        <span className="text-[15px] font-semibold leading-tight tracking-[0.04em] text-foreground">
           HAK
         </span>
-        <span className="text-xs font-medium text-dim">Horse and King</span>
+        <span className="text-[10px] font-medium uppercase leading-tight tracking-[0.16em] text-dim">
+          Horse and King
+        </span>
       </span>
     </Link>
   );
@@ -439,13 +443,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full">
       {/* Desktop sidebar */}
       <aside className="app-sidebar sticky top-0 hidden h-screen w-[15rem] shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex xl:w-[15.5rem]">
-        <div className="px-3 pb-3 pt-5">
+        <div className="px-3 pb-4 pt-5">
           <Brand />
         </div>
-        <div className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-3 pt-1">
+        <div className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-3 pt-2">
           <NavList pathname={pathname} />
         </div>
-        <div className="border-t border-sidebar-border p-2">
+        <div className="border-t border-sidebar-border bg-black/[0.08] p-2">
           {NAV_FOOTER.map((item) => (
             <NavItemLink key={item.href} item={item} pathname={pathname} />
           ))}
@@ -454,7 +458,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="app-header sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/85 px-4 backdrop-blur-md lg:px-6">
+        <header className="app-header sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border/80 bg-background/75 px-4 backdrop-blur-xl lg:px-6">
           {/* Mobile menu */}
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
@@ -561,7 +565,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         onClick={toggleFocusMode}
-        className="focus-exit fixed bottom-4 right-4 z-50 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="focus-exit fixed bottom-4 right-4 z-50 items-center gap-1.5 rounded-full border border-border bg-surface/90 px-3.5 py-2 text-xs font-medium text-foreground shadow-[0_1px_0_0_rgb(255_255_255/0.05)_inset,0_16px_36px_-18px_rgb(0_0_0/0.8)] backdrop-blur-xl transition-colors hover:border-primary/40 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         aria-label="Exit focus mode"
         title="Exit focus mode (Esc)"
       >

@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { SectionHeader } from "@/components/layout/PageHeader";
 import { EmptyState, NoticeCard } from "@/components/layout/States";
+import { PuzzleSpotlight } from "@/components/puzzles/PuzzleSpotlight";
 import { connectDB, isDatabaseConfigured } from "@/lib/mongodb";
 import { getOwnerId } from "@/lib/owner";
 import { Game, type GameDocument } from "@/models/Game";
@@ -228,24 +229,35 @@ export default async function DashboardPage() {
   return (
     <PageContainer className="page-enter">
       {/* Hero */}
-      <section className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-surface px-6 py-9 lg:px-9 lg:py-11">
+      <section className="panel relative mb-6 overflow-hidden rounded-3xl px-6 py-9 lg:px-10 lg:py-12">
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -right-6 -top-10 select-none text-[11rem] leading-none text-primary/[0.05] lg:text-[14rem]"
+          className="hero-checker pointer-events-none absolute inset-y-0 right-0 w-full opacity-70 lg:w-[58%]"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-24 size-80 rounded-full bg-primary/[0.10] blur-3xl"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-4 -top-12 select-none text-[11rem] leading-none text-primary/[0.06] lg:text-[15rem]"
         >
           ♞
         </span>
         <div className="relative max-w-xl">
-          <Badge variant="outline" className="mb-3 gap-1.5 text-muted-foreground">
+          <Badge
+            variant="outline"
+            className="mb-4 gap-1.5 border-primary/25 bg-primary/[0.07] text-primary"
+          >
             <Trophy className="size-3" aria-hidden="true" />
             Your command center
           </Badge>
-          <h1 className="text-3xl font-semibold leading-[1.15] tracking-tight lg:text-[2.5rem]">
-            Your Chess. <span className="text-primary">Your Progress.</span>{" "}
+          <h1 className="text-balance text-3xl font-semibold leading-[1.1] tracking-[-0.03em] lg:text-[2.6rem]">
+            Your Chess. <span className="text-gradient">Your Progress.</span>{" "}
             Your Universe.
           </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground lg:text-base">
-            Play, analyze, explore, and build your personal chess library.
+          <p className="mt-3 max-w-lg text-pretty text-sm leading-relaxed text-muted-foreground lg:text-base">
+            Play, analyze, solve puzzles, and build your personal chess library.
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             <Button asChild size="lg">
@@ -285,6 +297,8 @@ export default async function DashboardPage() {
           </span>
         </NoticeCard>
       ) : null}
+
+      <PuzzleSpotlight />
 
       {/* Statistics — every value read from MongoDB, scoped to this owner */}
       <section aria-label="Statistics" className="mb-8">
@@ -347,7 +361,7 @@ export default async function DashboardPage() {
               <li key={game.id}>
                 <Link
                   href={`/games/${game.id}`}
-                  className="group flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-primary/50 hover:bg-surface-raised"
+                  className="panel panel-hover group flex items-center gap-3 rounded-xl px-4 py-3"
                 >
                   <ResultChip result={game.result} />
                   <div className="min-w-0 flex-1">
@@ -396,7 +410,7 @@ export default async function DashboardPage() {
 
       {/* Bottom row: analysed activity + getting started / quick links */}
       <section aria-label="Activity and shortcuts" className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-border bg-surface p-4">
+        <div className="panel rounded-2xl p-4">
           <SectionHeader
             title="Recently analysed"
             actions={
@@ -415,7 +429,7 @@ export default async function DashboardPage() {
                 <li key={entry.id}>
                   <Link
                     href={`/games/${entry.id}`}
-                    className="flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 transition-colors hover:border-primary/50"
+                    className="flex items-center gap-3 rounded-xl border border-border/80 bg-surface-sunken/70 px-3 py-2.5 transition-colors hover:border-primary/45 hover:bg-secondary/45"
                   >
                     <BrainCircuit
                       className="size-4 shrink-0 text-primary"
@@ -445,7 +459,7 @@ export default async function DashboardPage() {
           )}
         </div>
 
-        <div className="rounded-xl border border-border bg-surface p-4">
+        <div className="panel rounded-2xl p-4">
           <SectionHeader title={emptyLibrary ? "Get started" : "Quick access"} className="mb-3" />
           <ul className="flex flex-col gap-2">
             {(
@@ -494,9 +508,9 @@ export default async function DashboardPage() {
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  className="group flex items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5 transition-colors hover:border-primary/50"
+                  className="group flex items-center gap-3 rounded-xl border border-border/80 bg-surface-sunken/70 px-3 py-2.5 transition-colors hover:border-primary/45 hover:bg-secondary/45"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors group-hover:text-primary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-secondary text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:text-primary">
                     <item.icon className="size-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0 flex-1">
@@ -529,17 +543,19 @@ function StatCard({
   hint: string;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="panel panel-hover rounded-2xl p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-xs font-medium uppercase tracking-wide text-dim">
+        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">
           {label}
         </p>
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-secondary/60 text-primary">
+          <Icon className="size-3.5" aria-hidden="true" />
+        </span>
       </div>
-      <p className="mt-2 text-3xl font-semibold tabular-nums leading-none">
+      <p className="mt-3 text-3xl font-semibold tabular-nums leading-none tracking-tight">
         {value === null ? <span className="text-dim">—</span> : value}
       </p>
-      <p className="mt-1.5 truncate text-xs text-muted-foreground">{hint}</p>
+      <p className="mt-2 truncate text-xs text-muted-foreground">{hint}</p>
     </div>
   );
 }
@@ -552,12 +568,12 @@ function RecordCard({ record }: { record: RecordStats | null }) {
       : null;
 
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="panel rounded-2xl p-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium uppercase tracking-wide text-dim">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">
           Your record · Multiplayer
         </p>
-        <Trophy className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Trophy className="size-4 text-primary/80" aria-hidden="true" />
       </div>
       {played > 0 && record ? (
         <>
@@ -622,12 +638,12 @@ function ResultSplitCard({
 }) {
   const total = split ? split.white + split.black + split.draws + split.unfinished : 0;
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="panel rounded-2xl p-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium uppercase tracking-wide text-dim">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">
           Library results
         </p>
-        <Target className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Target className="size-4 text-primary/80" aria-hidden="true" />
       </div>
       {split && total > 0 ? (
         <>

@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { Database, TriangleAlert } from "lucide-react";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Users } from "lucide-react";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { NoticeCard } from "@/components/layout/States";
+import { Badge } from "@/components/ui/badge";
 import { auth } from "@/lib/auth";
 import { connectDB, isDatabaseConfigured } from "@/lib/mongodb";
 import {
@@ -28,21 +26,14 @@ export const metadata: Metadata = { title: "Multiplayer" };
 export default async function MultiplayerPage() {
   if (!isDatabaseConfigured()) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
-        <Card className="mt-6 border-warning/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Database className="size-4 text-warning" aria-hidden="true" />
-              Database not configured
-            </CardTitle>
-            <CardDescription>
-              Set <span className="font-mono">MONGODB_URI</span> in{" "}
-              <span className="font-mono">.env.local</span> to create or list
-              multiplayer games.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <PageContainer size="default" className="page-enter">
+        <PageHeader title="Multiplayer" />
+        <NoticeCard tone="warning" title="Database not configured" className="mt-6">
+          Set <span className="font-mono">MONGODB_URI</span> in{" "}
+          <span className="font-mono">.env.local</span> to create or list
+          multiplayer games.
+        </NoticeCard>
+      </PageContainer>
     );
   }
 
@@ -53,35 +44,32 @@ export default async function MultiplayerPage() {
 
   if (games === null) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-4 py-6">
-        <Card className="mt-6 border-destructive/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <TriangleAlert className="size-4 text-destructive" aria-hidden="true" />
-              Could not reach the database
-            </CardTitle>
-            <CardDescription>
-              Your multiplayer games could not be read. Nothing was changed —
-              try again in a moment.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
+      <PageContainer size="default" className="page-enter">
+        <PageHeader title="Multiplayer" />
+        <NoticeCard tone="error" title="Could not reach the database" className="mt-6">
+          Your multiplayer games could not be read. Nothing was changed — try
+          again in a moment.
+        </NoticeCard>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6">
-      <header className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">Multiplayer</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Private one-versus-one games over the realtime server: the host is
-          White, moves and clocks are validated on the server, and the guest
-          joins through a link without an account.
-        </p>
-      </header>
-      <LobbyClient initialGames={games} signedIn={signedIn} />
-    </div>
+    <PageContainer size="default" className="page-enter">
+      <PageHeader
+        title="Multiplayer"
+        badge={
+          <Badge variant="outline" className="gap-1.5 border-primary/25 bg-primary/[0.07] text-primary">
+            <Users className="size-3" aria-hidden="true" />
+            Private matches
+          </Badge>
+        }
+        description="Private one-versus-one games over the realtime server: the host is White, moves and clocks are validated on the server, and the guest joins through a link without an account."
+      />
+      <div className="mt-6">
+        <LobbyClient initialGames={games} signedIn={signedIn} />
+      </div>
+    </PageContainer>
   );
 }
 

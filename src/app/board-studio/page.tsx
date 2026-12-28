@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Upload, Palette, Pipette } from "lucide-react";
+import { PageContainer } from "@/components/layout/PageContainer";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -69,17 +72,23 @@ export default function BoardStudioPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6">
-      <header className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight">Board Studio</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Choose how the board and the pieces look. Changes apply immediately and are
-          remembered on this device.
-        </p>
-      </header>
+    <PageContainer size="default" className="page-enter">
+      <PageHeader
+        title="Board Studio"
+        badge={
+          <Badge variant="outline" className="gap-1.5 border-primary/25 bg-primary/[0.07] text-primary">
+            <Palette className="size-3" aria-hidden="true" />
+            Appearance
+          </Badge>
+        }
+        description="Choose how the board and the pieces look. Changes apply immediately and are remembered on this device."
+      />
 
-      <section aria-labelledby="themes-heading" className="mb-8">
-        <h2 id="themes-heading" className="mb-3 text-sm font-medium text-muted-foreground">
+      <section aria-labelledby="themes-heading" className="mb-8 mt-6">
+        <h2
+          id="themes-heading"
+          className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim"
+        >
           Board themes
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -95,10 +104,9 @@ export default function BoardStudioPage() {
                 }}
                 aria-pressed={active}
                 className={cn(
-                  "group rounded-lg border p-2.5 text-left transition-colors",
-                  active
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-surface hover:border-primary/50",
+                  "panel group rounded-2xl p-2.5 text-left transition-all hover:border-primary/40",
+                  active &&
+                    "border-primary/60 ring-1 ring-primary/35 shadow-[var(--panel-shadow-hover)]",
                 )}
               >
                 <ThemePreview light={theme.colors.light} dark={theme.colors.dark} />
@@ -119,10 +127,9 @@ export default function BoardStudioPage() {
             }}
             aria-pressed={customActive}
             className={cn(
-              "group rounded-lg border p-2.5 text-left transition-colors",
-              customActive
-                ? "border-primary bg-primary/10"
-                : "border-border bg-surface hover:border-primary/50",
+              "panel group rounded-2xl p-2.5 text-left transition-all hover:border-primary/40",
+              customActive &&
+                "border-primary/60 ring-1 ring-primary/35 shadow-[var(--panel-shadow-hover)]",
             )}
           >
             <ThemePreview light={customTheme.colors.light} dark={customTheme.colors.dark} />
@@ -139,7 +146,7 @@ export default function BoardStudioPage() {
       <section aria-labelledby="custom-colours-heading" className="mb-8">
         <h2
           id="custom-colours-heading"
-          className="mb-3 text-sm font-medium text-muted-foreground"
+          className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim"
         >
           Custom board skin
         </h2>
@@ -229,7 +236,10 @@ export default function BoardStudioPage() {
       </section>
 
       <section aria-labelledby="pieces-heading" className="mb-8">
-        <h2 id="pieces-heading" className="mb-3 text-sm font-medium text-muted-foreground">
+        <h2
+          id="pieces-heading"
+          className="mb-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim"
+        >
           Piece sets
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -241,10 +251,9 @@ export default function BoardStudioPage() {
               <div
                 key={set.id}
                 className={cn(
-                  "rounded-lg border p-3 text-center transition-colors",
-                  active
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-surface",
+                  "panel rounded-2xl p-3 text-center transition-all hover:border-primary/40",
+                  active &&
+                    "border-primary/60 ring-1 ring-primary/35 shadow-[var(--panel-shadow-hover)]",
                 )}
               >
                 <div className="mx-auto flex w-full max-w-[7rem] items-end justify-center gap-1">
@@ -308,7 +317,7 @@ export default function BoardStudioPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-4">
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border bg-surface-sunken/40 p-4">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Upload className="size-4" />
                 ZIP theme packages and individual piece images
@@ -331,6 +340,6 @@ export default function BoardStudioPage() {
       <p className="mt-6 text-xs text-muted-foreground/70">
         Active theme: {activeTheme.name}
       </p>
-    </div>
+    </PageContainer>
   );
 }

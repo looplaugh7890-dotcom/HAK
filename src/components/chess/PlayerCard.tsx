@@ -42,18 +42,18 @@ export function PlayerCard({
       className={cn(
         "flex items-center gap-3 rounded-xl border px-3 py-1 transition-colors duration-200",
         active
-          ? "border-primary/50 bg-primary/[0.07]"
-          : "border-border bg-surface",
+          ? "border-primary/45 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--primary)_12%,transparent),transparent_70%)] shadow-[inset_0_1px_0_0_rgb(255_255_255/0.04)]"
+          : "border-border bg-surface/80",
         className,
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "flex size-7 shrink-0 items-center justify-center rounded-md text-lg leading-none shadow-inner",
+          "flex size-7 shrink-0 items-center justify-center rounded-lg border text-lg leading-none shadow-[0_1px_0_0_rgb(255_255_255/0.12)_inset,0_4px_10px_-6px_rgba(0,0,0,0.6)]",
           color === "w"
-            ? "bg-[#e6ebe2] text-[#1e2126]"
-            : "bg-[#20261f] text-[#f1f3ef]",
+            ? "border-black/10 bg-[#e6ebe2] text-[#1e2126]"
+            : "border-white/10 bg-[#20261f] text-[#f1f3ef]",
         )}
       >
         {color === "w" ? "♔" : "♚"}

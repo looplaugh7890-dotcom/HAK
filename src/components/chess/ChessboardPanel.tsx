@@ -472,7 +472,7 @@ export function ChessboardPanel({
   return (
     <div ref={ref} className={cn("relative w-full", className)}>
       <div
-        className="relative aspect-square w-full overflow-hidden rounded-lg border border-[var(--board-border)] shadow-[0_18px_45px_-18px_rgba(0,0,0,0.85)]"
+        className="relative aspect-square w-full overflow-hidden rounded-xl border border-[var(--board-border)] shadow-[0_1px_0_0_rgb(255_255_255/0.06)_inset,0_24px_60px_-24px_rgba(0,0,0,0.9),0_0_0_1px_rgb(255_255_255/0.03)]"
         style={{ backgroundColor: "var(--board-light)" }}
       >
         <ChessboardLib options={options} />

@@ -31,13 +31,13 @@ export function PageHeader({
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground lg:text-[1.75rem] lg:leading-tight">
+          <h1 className="text-balance text-2xl font-semibold tracking-[-0.02em] text-foreground lg:text-[1.75rem] lg:leading-tight">
             {title}
           </h1>
           {badge}
         </div>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         ) : null}
@@ -71,11 +71,17 @@ export function SectionHeader({
       )}
     >
       <div className="min-w-0">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">
-          {title}
-        </h2>
+        <div className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="h-3.5 w-1 shrink-0 rounded-full bg-primary/75"
+          />
+          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+            {title}
+          </h2>
+        </div>
         {description ? (
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-0.5 pl-3 text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {actions ? (

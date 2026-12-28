@@ -26,28 +26,28 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-xl px-6 py-10 text-center",
+        "flex flex-col items-center justify-center gap-2 rounded-2xl px-6 py-11 text-center",
         variant === "dashed"
-          ? "border border-dashed border-border bg-surface/50"
-          : "border border-border bg-surface",
+          ? "border border-dashed border-border bg-surface/40"
+          : "panel",
         className,
       )}
     >
       {Icon ? (
         <span
           aria-hidden="true"
-          className="mb-1 flex size-10 items-center justify-center rounded-full bg-secondary text-muted-foreground"
+          className="mb-1.5 flex size-11 items-center justify-center rounded-xl border border-border/70 bg-secondary/70 text-primary shadow-[inset_0_1px_0_0_rgb(255_255_255/0.05)]"
         >
           <Icon className="size-5" />
         </span>
       ) : null}
-      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-sm font-semibold tracking-tight text-foreground">{title}</p>
       {description ? (
         <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-2">{action}</div> : null}
+      {action ? <div className="mt-2.5">{action}</div> : null}
     </div>
   );
 }
@@ -73,21 +73,21 @@ export function NoticeCard({
   className,
 }: NoticeCardProps) {
   const toneClasses = {
-    error: "border-destructive/40 bg-destructive/5 text-destructive",
-    warning: "border-warning/40 bg-warning/10 text-warning",
-    info: "border-border bg-surface text-foreground",
+    error: "border-destructive/35 bg-destructive/[0.07] text-destructive",
+    warning: "border-warning/35 bg-warning/[0.08] text-warning",
+    info: "panel text-foreground",
   } as const;
 
   return (
     <div
       role={tone === "error" ? "alert" : undefined}
       className={cn(
-        "rounded-xl border px-4 py-3 text-sm",
+        "rounded-xl border px-4 py-3 text-sm shadow-[inset_0_1px_0_0_rgb(255_255_255/0.03)]",
         toneClasses[tone],
         className,
       )}
     >
-      <p className="font-medium">{title}</p>
+      <p className="font-semibold tracking-tight">{title}</p>
       {children ? (
         <div className="mt-1 text-muted-foreground">{children}</div>
       ) : null}

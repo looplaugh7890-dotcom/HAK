@@ -10,9 +10,12 @@ saved preferences keep working.)
 import/library, Stockfish analysis with move classification, Auth.js accounts
 and private 1v1 multiplayer over a separate Socket.IO server). Private rooms
 also support Copy PGN for any room member (guests and spectators included),
-takeback requests between seated players, and ephemeral room chat. Phase 6
-(polish/deployment) is not built yet; unfinished items say so on screen
-instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+takeback requests between seated players, and ephemeral room chat. The
+premium dark-first UI refresh, Stockfish bots on `/play`, and a playable
+mate-puzzle trainer (`/puzzles`) with easy/medium/hard rating bands are also
+in (D20–D21). Phase 6 (polish/deployment) is not built yet; unfinished items
+say so on screen instead of showing fake UI. See
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -175,10 +178,10 @@ unavailable instead of pretending to connect.
 
 ```
 src/
-  app/                 routes: dashboard, play, board-studio, settings,
-                       analysis (engine workbench), games + import (live),
-                       signin (Auth.js), multiplayer + multiplayer/join +
-                       multiplayer/[roomId] (lobby, invite gate, live room)
+  app/                 routes: dashboard, play, puzzles, board-studio,
+                       settings, analysis (engine workbench), games + import
+                       (live), signin (Auth.js), multiplayer + multiplayer/join
+                       + multiplayer/[roomId] (lobby, invite gate, live room)
   components/
     analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
                        ClassificationBadge
@@ -189,7 +192,8 @@ src/
     import/            ImportForm (live PGN preview)
     layout/            AppShell, PhaseNotice
     multiplayer/       LobbyClient, JoinGate, RoomClock, LiveEval
-    ui/                shadcn components
+    puzzles/           PuzzleTrainer (board + coaching rail), PuzzleSpotlight
+    ui/                shadcn components (premium panel primitives)
   hooks/               useBoardTheme, useMoveSound, useMultiplayerRoom
   lib/
     mongodb.ts         cached connection + isDatabaseConfigured()
@@ -204,6 +208,8 @@ src/
     engine/            UCI parsing, Web Worker client, run loop, manifest,
                        bot.ts + bot-levels.ts (two-worker Stockfish bots)
     analysis/rows.ts   deriveAnalysis — the single move classifier (D11)
+    puzzles/           types, logic (replay/mating-move helpers), curated
+                       PUZZLES data (12 verified mate puzzles)
     multiplayer/       time controls, public game state, protocol types,
                        signed socket tickets and client helpers
     chess/             game, pgn, openings, themes, piece-sets, material,
@@ -211,7 +217,8 @@ src/
   models/              User, Game, GameAnalysis, MultiplayerGame,
                        BoardTheme, UserSettings (indexes in schema)
   stores/              game-store (chess state), settings-store (persisted),
-                       bot-store (serialisable bot configuration only)
+                       bot-store (serialisable bot configuration only),
+                       puzzle-store (persisted `chessverse-puzzles` progress)
 server/                socket.ts — standalone Socket.IO room server (D12)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
                        engine-worker-loader.js (wasm MIME fallback wrapper),
@@ -357,6 +364,40 @@ Bot settings that need to survive renders (`vsBot`, level, player colour,
 attempt counter) live in `src/stores/bot-store.ts`; Web Workers themselves are
 owned by the Play page's local refs/effects and are always disposed on level
 change, stop or unmount.
+
+## Puzzles and premium UI (D21)
+
+- **Puzzle trainer (`/puzzles`, nav under Play):** 12 curated mate puzzles, four
+  per difficulty band — **Easy 600–1199**, **Medium 1200–1799**, **Hard
+  1800+** — each with a curated puzzle-Elo rating inside its band and a
+  unique theme (back-rank, deflection, smothered, queen/rook sacrifice).
+  Every FEN and SAN line is replayed with `chess.js` and checked with
+  Stockfish (depth 12); `tests/puzzles.test.ts` brute-forces every defence to
+  prove each line is a forced checking mate of exactly the declared length
+  with no shorter checking mate.
+- **Board gameplay:** the board is fully controlled by chess.js. Solver
+  plies must match the validated solution; the scripted defence answers
+  automatically after a short beat; the final ply accepts any legal mating
+  move (`isMatingMove`), displaying the actual SAN played. Wrong moves are
+  rejected without moving a piece and counted as mistakes. Two-stage hints
+  highlight the piece and then the target square without revealing the move
+  (hint usage is recorded). Reset, Show solution, Prev/Next, a per-band
+  queue and solved ticks all work; progress (solved, mistakes, hints) is
+  stored locally under `chessverse-puzzles` and rendered hydration-safely
+  via `usePuzzleHydrated` (`useSyncExternalStore`).
+- **Dashboard spotlight:** `PuzzleSpotlight` shows live puzzle counts and
+  rating ranges per band (no fake per-user numbers) and links into
+  `/puzzles`.
+- **Premium UI system (`src/app/globals.css`, D21):** lacquered obsidian
+  tokens with a single emerald accent and warm porcelain light theme;
+  hairline-bordered `.panel` surfaces with top-light sheen and ambient
+  shadow (`.panel-hover`), checker-fade hero, restrained gradient text,
+  upgraded sheen buttons/badges/dialogs/cards, sidebar emerald wash, rail
+  nav, board frame and player cards. `PageHeader`/`SectionHeader`,
+  `EmptyState`/`NoticeCard` and `PageContainer` are now used consistently
+  across dashboard, settings, games, import, multiplayer and board studio.
+  All board-fit reserves, rail widths, focus-mode and collapsed-sidebar
+  behaviours are preserved unchanged.
 
 ## Licensing
 

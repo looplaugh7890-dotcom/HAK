@@ -795,7 +795,7 @@ export default function PlayPage() {
 
         {/* Side panel: move history on top, game controls underneath. */}
         <aside className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-[calc(4.75rem-var(--focus-shift,0px))] lg:max-h-[calc(100dvh-9.375rem+var(--focus-shift,0px))] lg:self-start lg:overflow-y-auto">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl">
             <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
               <h2 className="text-sm font-semibold tracking-tight">Moves</h2>
               <div className="flex items-center gap-1">
@@ -833,6 +833,7 @@ export default function PlayPage() {
           </div>
 
           <GameControls
+            className="panel rounded-xl p-3"
             onNewGame={handleNewGame}
             showTakeBack={showTakeBack}
             takeBackDisabled={!canTakeBack}
