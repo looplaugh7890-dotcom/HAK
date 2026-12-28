@@ -17,6 +17,12 @@ export interface LocalPgnOptions {
   result?: GameResult;
   /** Injectable for deterministic tests; defaults to the current date. */
   date?: Date;
+  /** Event header; defaults to "Local game". */
+  event?: string;
+  /** White player header; defaults to "White". */
+  white?: string;
+  /** Black player header; defaults to "Black". */
+  black?: string;
 }
 
 export function formatPgnDate(date: Date = new Date()): string {
@@ -43,12 +49,12 @@ export function buildLocalPgn(
     chess.setHeader("FEN", options.startFen);
   }
 
-  chess.setHeader("Event", "Local game");
+  chess.setHeader("Event", options.event ?? "Local game");
   chess.setHeader("Site", "HAK (Horse and King)");
   chess.setHeader("Date", formatPgnDate(options.date));
   chess.setHeader("Round", "-");
-  chess.setHeader("White", "White");
-  chess.setHeader("Black", "Black");
+  chess.setHeader("White", options.white ?? "White");
+  chess.setHeader("Black", options.black ?? "Black");
   chess.setHeader("Result", options.result ?? "*");
 
   return chess.pgn();

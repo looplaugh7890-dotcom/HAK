@@ -92,6 +92,19 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       (`src/lib/analysis/links.ts`)
 - [x] Local resign with confirm overlay; finished local games (mate/draw/resign)
       show the CTA (`src/app/play/page.tsx`, `src/components/chess/GameControls.tsx`)
+- [x] Stockfish bots on `/play` (D20): 7 levels from Beginner to Grandmaster
+      with per-level `Skill Level` + search depth (`src/lib/engine/bot-levels.ts`),
+      two-worker `BotEngine` (weakened bot + full-strength coach), serialisable
+      `bot-store`, bot-aware PGN headers and resign, stop/retry engine handling
+      (`src/lib/engine/bot.ts`, `src/stores/bot-store.ts`, `src/app/play/page.tsx`)
+- [x] Bot-game learning aids: evaluation bar beside the board (setting default
+      on, position-keyed, full-strength coach depth 10), Hint button with amber
+      arrow + dark SAN badge + panel/toolbar readout (coach depth 12, clears on
+      move/nav/takeback/new game), 2-ply takeback / 1-ply while bot thinks
+- [x] Game review moved out of the analysis rail into the main column directly
+      under the board, responsive two-column report at `md+`; on-board
+      move-grade pointer uses opaque dark fills for legibility
+      (`AnalysisWorkbench.tsx`, `AnalysisReport.tsx`, `ClassificationBadge.tsx`)
 - [x] Multiplayer chat made prominent: header “Chat” button scrolls the chat
       card into view and focuses input; chat card above Moves; log scrolls by
       `scrollTop` only (`src/app/multiplayer/[roomId]/page.tsx`)

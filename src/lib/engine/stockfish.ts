@@ -18,9 +18,34 @@ import {
   type EngineScore,
   type SearchInfo,
 } from "./uci";
+import type { EngineManifest } from "./manifest";
 
 /** Default worker URL; callers that have the installed manifest pass its `script` instead. */
 export const ENGINE_SCRIPT = "/engine/stockfish-19-lite-single.v2.js";
+
+/**
+ * Resolve the cache-versioned worker URL from the installed manifest.
+ *
+ * The manifest is fetched with a unique query and `no-store` because hosts
+ * such as Hostinger cache static files for days (D18). Falls back to the
+ * default script path when the manifest cannot be read.
+ */
+export async function resolveEngineScript(): Promise<string> {
+  try {
+    const response = await fetch(`/engine/engine.json?t=${Date.now()}`, {
+      cache: "no-store",
+    });
+    if (response.ok) {
+      const manifest = (await response.json()) as Partial<EngineManifest>;
+      if (typeof manifest.script === "string" && manifest.script.length > 0) {
+        return manifest.script;
+      }
+    }
+  } catch {
+    // Fall through to the default path.
+  }
+  return ENGINE_SCRIPT;
+}
 
 export interface EngineIdentity {
   name: string;
@@ -72,6 +97,8 @@ export interface EngineSession {
   /** From the engine's own `id name` / `id author` — never hardcoded. */
   identity: EngineIdentity;
   analyze(fen: string, options: AnalyzeOptions): Promise<AnalysisResult>;
+  /** Set a UCI option that persists across searches (e.g. Skill Level). */
+  option(name: string, value: string | number): void;
   /** Ask the engine to stop the current search; the promise still resolves. */
   stop(): void;
   /** Terminate the worker and reject anything still running. */
@@ -281,6 +308,9 @@ export function startEngine(script: string = ENGINE_SCRIPT): Promise<EngineSessi
     },
     stop() {
       if (current) send("stop");
+    },
+    option(name, value) {
+      send(`setoption name ${name} value ${value}`);
     },
     dispose() {
       if (disposed) return;

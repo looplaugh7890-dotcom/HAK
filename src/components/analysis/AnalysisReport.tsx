@@ -80,199 +80,206 @@ export function AnalysisReport({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* --------------------------- accuracy cards -------------------------- */}
-      <div className="grid grid-cols-2 gap-2">
-        <AccuracyCard
-          label="White"
-          name={whiteName}
-          accuracy={whiteAccuracy}
-          judged={judgedSides.white}
-          tone="white"
-        />
-        <AccuracyCard
-          label="Black"
-          name={blackName}
-          accuracy={blackAccuracy}
-          judged={judgedSides.black}
-          tone="black"
-        />
-      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {/* ------------------------ overview (left) -------------------------- */}
+        <div className="flex min-w-0 flex-col gap-3">
+          {/* accuracy cards */}
+          <div className="grid grid-cols-2 gap-2">
+            <AccuracyCard
+              label="White"
+              name={whiteName}
+              accuracy={whiteAccuracy}
+              judged={judgedSides.white}
+              tone="white"
+            />
+            <AccuracyCard
+              label="Black"
+              name={blackName}
+              accuracy={blackAccuracy}
+              judged={judgedSides.black}
+              tone="black"
+            />
+          </div>
 
-      {/* ---------------------------- meta / facts --------------------------- */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-        {result ? (
-          <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-foreground">
-            {result}
-          </span>
-        ) : null}
-        {opening?.name ? (
-          <span className="truncate">
-            {opening.eco ? `${opening.eco} · ` : ""}
-            {opening.name}
-          </span>
-        ) : (
-          <span>Opening not identified</span>
-        )}
-        {depth != null ? <span className="font-mono">· depth {depth}</span> : null}
-        {engine ? <span className="truncate font-mono">· {engine}</span> : null}
-      </div>
+          {/* meta / facts */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+            {result ? (
+              <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                {result}
+              </span>
+            ) : null}
+            {opening?.name ? (
+              <span className="truncate">
+                {opening.eco ? `${opening.eco} · ` : ""}
+                {opening.name}
+              </span>
+            ) : (
+              <span>Opening not identified</span>
+            )}
+            {depth != null ? <span className="font-mono">· depth {depth}</span> : null}
+            {engine ? <span className="truncate font-mono">· {engine}</span> : null}
+          </div>
 
-      {/* ------------------------- summary stat tiles ------------------------ */}
-      <div className="grid grid-cols-3 gap-1.5">
-        <StatTile
-          label="Moves graded"
-          value={String(report.totalMoves)}
-          sub={`${report.whiteMoves}W · ${report.blackMoves}B`}
-        />
-        <StatTile
-          label="Critical"
-          value={String(report.criticalCount)}
-          sub="≥ 1.50 swing"
-          icon={<Crosshair className="size-3 text-warning" aria-hidden="true" />}
-        />
-        <StatTile
-          label="Biggest swing"
-          value={
-            report.biggestSwing
-              ? `${report.biggestSwing.swingCp > 0 ? "+" : ""}${(report.biggestSwing.swingCp / 100).toFixed(2)}`
-              : "–"
-          }
-          sub={
-            report.biggestSwing && sans[report.biggestSwing.ply]
-              ? `${Math.floor(report.biggestSwing.ply / 2) + 1}${
-                  report.biggestSwing.ply % 2 === 0 ? "." : "…"
-                } ${sans[report.biggestSwing.ply]}`
-              : "no rows yet"
-          }
-          onClick={
-            report.biggestSwing
-              ? () => onSelectPly(report.biggestSwing!.ply + 1)
-              : undefined
-          }
-        />
-      </div>
+          {/* summary stat tiles */}
+          <div className="grid grid-cols-3 gap-1.5">
+            <StatTile
+              label="Moves graded"
+              value={String(report.totalMoves)}
+              sub={`${report.whiteMoves}W · ${report.blackMoves}B`}
+            />
+            <StatTile
+              label="Critical"
+              value={String(report.criticalCount)}
+              sub="≥ 1.50 swing"
+              icon={<Crosshair className="size-3 text-warning" aria-hidden="true" />}
+            />
+            <StatTile
+              label="Biggest swing"
+              value={
+                report.biggestSwing
+                  ? `${report.biggestSwing.swingCp > 0 ? "+" : ""}${(report.biggestSwing.swingCp / 100).toFixed(2)}`
+                  : "–"
+              }
+              sub={
+                report.biggestSwing && sans[report.biggestSwing.ply]
+                  ? `${Math.floor(report.biggestSwing.ply / 2) + 1}${
+                      report.biggestSwing.ply % 2 === 0 ? "." : "…"
+                    } ${sans[report.biggestSwing.ply]}`
+                  : "no rows yet"
+              }
+              onClick={
+                report.biggestSwing
+                  ? () => onSelectPly(report.biggestSwing!.ply + 1)
+                  : undefined
+              }
+            />
+          </div>
 
-      {/* --------------------- classification breakdown --------------------- */}
-      <div className="overflow-hidden rounded-lg border border-border bg-surface-sunken">
-        <table className="w-full border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-border bg-surface text-[10px] uppercase tracking-wider text-muted-foreground">
-              <th scope="col" className="px-2.5 py-1.5 text-left font-medium">
-                Move grade
-              </th>
-              <th scope="col" className="w-11 px-1 py-1.5 text-center font-medium">
-                White
-              </th>
-              <th scope="col" className="w-11 px-1 py-1.5 text-center font-medium">
-                Black
-              </th>
-              <th scope="col" className="w-12 px-2 py-1.5 text-right font-medium">
-                Total
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.rows.map((row) => (
-              <ReportRow
-                key={row.classification}
-                row={row}
-                muted={row.total === 0}
-              />
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-border bg-surface text-xs font-medium text-foreground">
-              <th scope="row" className="px-2.5 py-1.5 text-left">
-                Total moves
-              </th>
-              <td className="px-1 py-1.5 text-center font-mono tabular-nums">
-                {report.whiteMoves}
-              </td>
-              <td className="px-1 py-1.5 text-center font-mono tabular-nums">
-                {report.blackMoves}
-              </td>
-              <td className="px-2 py-1.5 text-right font-mono tabular-nums">
-                {report.totalMoves}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+          {typeof classificationVersion === "number" &&
+          classificationVersion < CLASSIFICATION_VERSION ? (
+            <p className="rounded-md border border-info/40 bg-info/10 px-2.5 py-1.5 text-xs text-info">
+              Saved with classification rules v{classificationVersion} — the
+              current rules are v{CLASSIFICATION_VERSION}. Re-run the analysis to
+              re-grade these moves.
+            </p>
+          ) : null}
 
-      {report.totalMoves === 0 ? (
-        <p className="text-xs text-muted-foreground/80">
-          {positionOnly
-            ? "A single position has no played moves to grade — the evaluation, best move and line above still describe it."
-            : "Counts appear here as soon as the first move is graded."}
-        </p>
-      ) : null}
-
-      {typeof classificationVersion === "number" &&
-      classificationVersion < CLASSIFICATION_VERSION ? (
-        <p className="rounded-md border border-info/40 bg-info/10 px-2.5 py-1.5 text-xs text-info">
-          Saved with classification rules v{classificationVersion} — the current
-          rules are v{CLASSIFICATION_VERSION}. Re-run the analysis to re-grade
-          these moves.
-        </p>
-      ) : null}
-
-      {partial ? (
-        <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
-          Partial run: only the positions actually searched are counted.
-        </p>
-      ) : null}
-
-      {/* ---------------------------- turning points ------------------------- */}
-      {criticalMoments.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            <Sparkles className="size-3 text-warning" aria-hidden="true" />
-            Turning points
-            <span className="font-mono tabular-nums text-dim">
-              {criticalPositions.length}
-            </span>
-          </p>
-          <ul className="flex flex-col gap-0.5">
-            {criticalMoments.map((moment) => {
-              const row = rowByPly.get(moment.ply);
-              return (
-                <li key={moment.ply}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectPly(moment.ply + 1)}
-                    title={`Evaluation moved ${(moment.swing / 100).toFixed(2)} pawns for ${moment.swing > 0 ? "White" : "Black"}`}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-accent"
-                  >
-                    <span className="w-10 shrink-0 font-mono text-muted-foreground">
-                      {Math.floor(moment.ply / 2) + 1}
-                      {moment.ply % 2 === 0 ? "." : "…"}
-                    </span>
-                    <span className="font-mono font-medium text-foreground">
-                      {sans[moment.ply] ?? `ply ${moment.ply}`}
-                    </span>
-                    {row ? (
-                      <ClassificationBadge
-                        compact
-                        classification={row.classification}
-                      />
-                    ) : null}
-                    <span className="ml-auto font-mono tabular-nums text-muted-foreground">
-                      {moment.swing > 0 ? "+" : ""}
-                      {(moment.swing / 100).toFixed(2)}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {criticalPositions.length > criticalMoments.length ? (
-            <p className="px-2 text-[11px] text-dim">
-              …and {criticalPositions.length - criticalMoments.length} more
-              highlighted in the move list.
+          {partial ? (
+            <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
+              Partial run: only the positions actually searched are counted.
             </p>
           ) : null}
         </div>
-      ) : null}
+
+        {/* --------------------- breakdown (right) --------------------------- */}
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface-sunken">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-border bg-surface text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <th scope="col" className="px-2.5 py-1.5 text-left font-medium">
+                    Move grade
+                  </th>
+                  <th scope="col" className="w-11 px-1 py-1.5 text-center font-medium">
+                    White
+                  </th>
+                  <th scope="col" className="w-11 px-1 py-1.5 text-center font-medium">
+                    Black
+                  </th>
+                  <th scope="col" className="w-12 px-2 py-1.5 text-right font-medium">
+                    Total
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.rows.map((row) => (
+                  <ReportRow
+                    key={row.classification}
+                    row={row}
+                    muted={row.total === 0}
+                  />
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-border bg-surface text-xs font-medium text-foreground">
+                  <th scope="row" className="px-2.5 py-1.5 text-left">
+                    Total moves
+                  </th>
+                  <td className="px-1 py-1.5 text-center font-mono tabular-nums">
+                    {report.whiteMoves}
+                  </td>
+                  <td className="px-1 py-1.5 text-center font-mono tabular-nums">
+                    {report.blackMoves}
+                  </td>
+                  <td className="px-2 py-1.5 text-right font-mono tabular-nums">
+                    {report.totalMoves}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {report.totalMoves === 0 ? (
+            <p className="text-xs text-muted-foreground/80">
+              {positionOnly
+                ? "A single position has no played moves to grade — the evaluation, best move and line above still describe it."
+                : "Counts appear here as soon as the first move is graded."}
+            </p>
+          ) : null}
+
+          {/* turning points */}
+          {criticalMoments.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                <Sparkles className="size-3 text-warning" aria-hidden="true" />
+                Turning points
+                <span className="font-mono tabular-nums text-dim">
+                  {criticalPositions.length}
+                </span>
+              </p>
+              <ul className="flex flex-col gap-0.5">
+                {criticalMoments.map((moment) => {
+                  const row = rowByPly.get(moment.ply);
+                  return (
+                    <li key={moment.ply}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectPly(moment.ply + 1)}
+                        title={`Evaluation moved ${(moment.swing / 100).toFixed(2)} pawns for ${moment.swing > 0 ? "White" : "Black"}`}
+                        className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-accent"
+                      >
+                        <span className="w-10 shrink-0 font-mono text-muted-foreground">
+                          {Math.floor(moment.ply / 2) + 1}
+                          {moment.ply % 2 === 0 ? "." : "…"}
+                        </span>
+                        <span className="font-mono font-medium text-foreground">
+                          {sans[moment.ply] ?? `ply ${moment.ply}`}
+                        </span>
+                        {row ? (
+                          <ClassificationBadge
+                            compact
+                            classification={row.classification}
+                          />
+                        ) : null}
+                        <span className="ml-auto font-mono tabular-nums text-muted-foreground">
+                          {moment.swing > 0 ? "+" : ""}
+                          {(moment.swing / 100).toFixed(2)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {criticalPositions.length > criticalMoments.length ? (
+                <p className="px-2 text-[11px] text-dim">
+                  …and {criticalPositions.length - criticalMoments.length} more
+                  highlighted in the move list.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

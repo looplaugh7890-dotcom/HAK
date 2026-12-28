@@ -201,7 +201,8 @@ src/
     api/multiplayer.ts room create/list/get + invite-token hashing (D12)
     multiplayer/socketTicket.ts signed cross-domain socket tickets (D16)
     validation/        Zod schemas for the games/analysis/multiplayer APIs
-    engine/            UCI parsing, Web Worker client, run loop, manifest
+    engine/            UCI parsing, Web Worker client, run loop, manifest,
+                       bot.ts + bot-levels.ts (two-worker Stockfish bots)
     analysis/rows.ts   deriveAnalysis — the single move classifier (D11)
     multiplayer/       time controls, public game state, protocol types,
                        signed socket tickets and client helpers
@@ -209,7 +210,8 @@ src/
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
                        BoardTheme, UserSettings (indexes in schema)
-  stores/              game-store (chess state), settings-store (persisted)
+  stores/              game-store (chess state), settings-store (persisted),
+                       bot-store (serialisable bot configuration only)
 server/                socket.ts — standalone Socket.IO room server (D12)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
                        engine-worker-loader.js (wasm MIME fallback wrapper),
@@ -266,11 +268,13 @@ public/engine/         Stockfish WASM + licence/source pointers (tracked in
 The `/analysis` page received a full UX upgrade. All numbers below come from a
 real Stockfish WASM search (D11/D18) — nothing is invented.
 
-- **Classification report** (`src/lib/analysis/report.ts`): after a run, a card
-  shows formatted counts of every classification — book, best, great, brilliant,
-  excellent, good, inaccuracy, mistake, blunder, forced — each with White,
-  Black and Total columns, plus a total row. Critical moments (swings ≥ 150cp)
-  are retained.
+- **Game review card** (`src/lib/analysis/report.ts`, `AnalysisReport`): the
+  report sits in the main column directly below the board (not buried in the
+  scrolling rail) and switches to a two-column overview/breakdown layout at
+  `md+`. It shows formatted counts of every classification — book, best, great,
+  brilliant, excellent, good, inaccuracy, mistake, blunder, forced — each with
+  White, Black and Total columns, plus a total row. Critical moments
+  (swings ≥ 150cp) are retained.
 - **Accuracy cards**: per-side accuracy estimates from centipawn loss
   (`docs/CLASSIFICATION.md`).
 - **Coaching explanations** (`src/lib/analysis/coach.ts`): one-line teaching
@@ -284,7 +288,10 @@ real Stockfish WASM search (D11/D18) — nothing is invented.
   depth 12.
 - **Move-grade pointers/badges**: classifications are shown above board moves
   and squares (badges) and alongside each move in the move list, with keyboard
-  variation navigation.
+  variation navigation. The on-board pointer uses an opaque dark fill with
+  bright text (`boardClassName` in `ClassificationBadge.tsx`) so it stays
+  legible over pieces and light squares; report/tables keep the softer token
+  styling.
 - **Local resign**: `/play` has a Resign action with confirmation. Resigning
   sets an overlay ("resigned") that overrides the result/reason to Resignation,
   disables the board, and shows an inline “Analyse this game” button.
@@ -301,9 +308,57 @@ real Stockfish WASM search (D11/D18) — nothing is invented.
   its log scrolls by `scrollTop` only (never page scroll). Finished, aborted
   and opponent-offline room states all show the “Analyse this game” CTA.
 
-## Licensing
+## Play vs Stockfish bots
 
-Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
+`/play` can play a local game against Stockfish at seven levels, from complete
+beginner to full strength (D20). The Elo figures are rough opponent-picking
+guides, not ratings — every level runs the same installed Stockfish build.
+
+| Level | Skill Level | Bot search depth | Guide Elo |
+| --- | --- | --- | --- |
+| Beginner | 0 | 1 ply | ~400 |
+| Novice | 3 | 2 plies | ~800 |
+| Intermediate (default) | 6 | 4 plies | ~1200 |
+| Advanced | 10 | 6 plies | ~1600 |
+| Expert | 14 | 8 plies | ~2000 |
+| Master | 18 | 10 plies | ~2400 |
+| Grandmaster | 20 | 12 plies | ~2800 |
+
+- **Two workers per bot game** (`BotEngine` in `src/lib/engine/bot.ts`): the
+  bot worker plays at the chosen `Skill Level` and depth, while a separate
+  full-strength coach worker (Skill Level 20) computes the evaluation bar
+  (depth 10) and hints (depth 12). A weak opponent therefore still gives
+  accurate advice, and `setoption` is never changed mid-search. Engine moves
+  are parsed as strict UCI and validated through chess.js before they reach
+  the board; malformed moves or bogus promotion suffixes are rejected.
+- **Evaluation bar** sits beside the board in bot games when the setting is on
+  (default on) and is keyed to the current FEN so stale numbers from an
+  earlier position are never shown. The bar and hint always come from the
+  full-strength coach worker.
+- **Hints**: the toolbar Hint button asks the coach for the best move and draws
+  an amber arrow plus a dark SAN badge on the board, with a “Best: SAN” chip
+  and the same hint in the bot panel. It is available only at the live
+  position on your turn, clears on a move, navigation, takeback or new game,
+  and restarts the evaluation after the hint search finishes.
+- **Takebacks and resignation**: taking back against a bot removes the bot's
+  reply as well as your move (two plies), or just your move while the bot is
+  still thinking, so it is your turn again. It stays available after mate or a
+  draw, but not after resignation or before you have moved. Resign always
+  records the human's colour as the resigning side.
+- **Stopping / retries**: Stop bot keeps the current position as a local game;
+  an engine load failure shows the error with a Retry button instead of a
+  dead board.
+- **PGN and analysis**: Copy PGN and “Analyse this game” write real headers
+  (`Event "Bot game"`, `White`/`Black` as `You` and `Stockfish <Level>`, the
+  actual result and any custom starting FEN), so a finished bot game opens in
+  `/analysis` and auto-starts the same review as any other game.
+
+Bot settings that need to survive renders (`vsBot`, level, player colour,
+attempt counter) live in `src/stores/bot-store.ts`; Web Workers themselves are
+owned by the Play page's local refs/effects and are always disposed on level
+change, stop or unmount.
+
+## Licensing
 
 Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
 

@@ -127,6 +127,22 @@ describe("local game PGN", () => {
     assert.equal(parsed.result, "0-1");
   });
 
+  test("uses custom event and player headers for bot games", () => {
+    const pgn = buildLocalPgn(["e4", "e5", "Nf3"], {
+      result: "*",
+      date,
+      event: "Bot game",
+      white: "You",
+      black: "Stockfish Intermediate",
+    });
+    const parsed = parsePgnGame(pgn);
+    assert.equal(parsed.event, "Bot game");
+    assert.equal(parsed.whitePlayer, "You");
+    assert.equal(parsed.blackPlayer, "Stockfish Intermediate");
+    assert.equal(parsed.site, "HAK (Horse and King)");
+    assert.deepEqual(parsed.sans, ["e4", "e5", "Nf3"]);
+  });
+
   test("refuses to assemble a PGN from an illegal move sequence", () => {
     assert.throws(() => buildLocalPgn(["e4", "e5", "Qh5", "Qh5"], { date }));
   });

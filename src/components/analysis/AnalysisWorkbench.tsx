@@ -1133,7 +1133,7 @@ export function AnalysisWorkbench({
         symbol: meta.symbol || meta.label,
         label: meta.label,
         hint: `${row.playedMove} — ${meta.label}. ${meta.hint}`,
-        className: meta.className,
+        className: meta.boardClassName,
       },
     };
   }, [variation, viewPly, gameLastMove, rowByPly]);
@@ -1395,6 +1395,51 @@ export function AnalysisWorkbench({
 
             <GameControls onNavigate={clearVariation} />
           </div>
+
+          {/* ----------------------------- report ------------------------------ */}
+          {/* Kept in the main column directly under the board so the review is
+              immediately readable instead of being buried below the analysis
+              rail on smaller screens. */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <FileText className="size-4 text-primary" aria-hidden="true" />
+                Game review
+              </CardTitle>
+              <CardDescription>
+                Accuracy, every move grade and the game&apos;s turning points.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {displayed ? (
+                <AnalysisReport
+                  rows={displayed.rows}
+                  whiteAccuracy={displayed.white}
+                  blackAccuracy={displayed.black}
+                  judgedSides={judgedSides}
+                  whiteName={whiteName}
+                  blackName={blackName}
+                  result={gameResult}
+                  opening={displayed.opening}
+                  engine={displayed.engine}
+                  depth={displayed.depth}
+                  partial={displayed.partial}
+                  positionOnly={source?.kind === "position"}
+                  classificationVersion={displayed.classificationVersion}
+                  criticalPositions={displayed.critical}
+                  sans={gameSans}
+                  rowByPly={rowByPly}
+                  onSelectPly={selectGamePly}
+                />
+              ) : (
+                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs leading-relaxed text-muted-foreground">
+                  Start an analysis to see both players&apos; accuracy, the full
+                  count of brilliant, best, good, inaccuracy, mistake and
+                  blunder grades, and the critical moments of the game.
+                </p>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         {/* -------------------------------- rail -------------------------------- */}
@@ -1703,48 +1748,6 @@ export function AnalysisWorkbench({
               {activeRun?.status === "error" && activeRun.error ? (
                 <p className="text-xs text-destructive">{activeRun.error}</p>
               ) : null}
-            </CardContent>
-          </Card>
-
-          {/* ----------------------------- report ------------------------------ */}
-          <Card className="shrink-0">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <FileText className="size-4 text-primary" aria-hidden="true" />
-                Game report
-              </CardTitle>
-              <CardDescription>
-                Accuracy, every move grade and the game&apos;s turning points.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {displayed ? (
-                <AnalysisReport
-                  rows={displayed.rows}
-                  whiteAccuracy={displayed.white}
-                  blackAccuracy={displayed.black}
-                  judgedSides={judgedSides}
-                  whiteName={whiteName}
-                  blackName={blackName}
-                  result={gameResult}
-                  opening={displayed.opening}
-                  engine={displayed.engine}
-                  depth={displayed.depth}
-                  partial={displayed.partial}
-                  positionOnly={source?.kind === "position"}
-                  classificationVersion={displayed.classificationVersion}
-                  criticalPositions={displayed.critical}
-                  sans={gameSans}
-                  rowByPly={rowByPly}
-                  onSelectPly={selectGamePly}
-                />
-              ) : (
-                <p className="rounded-lg border border-dashed border-border px-3 py-4 text-xs leading-relaxed text-muted-foreground">
-                  Start an analysis to see both players&apos; accuracy, the full
-                  count of brilliant, best, good, inaccuracy, mistake and
-                  blunder grades, and the critical moments of the game.
-                </p>
-              )}
             </CardContent>
           </Card>
 

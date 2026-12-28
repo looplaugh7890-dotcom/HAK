@@ -58,6 +58,7 @@ function fakeSession(): EngineSession & { calls: string[] } {
         lines: [{ move, score: { kind: "cp", value: 20 }, depth: 10 }],
       };
     },
+    option() {},
     stop() {},
     dispose() {},
   };
@@ -178,6 +179,7 @@ describe("analyseGame on a non-terminal position", () => {
       async analyze(): Promise<AnalysisResult> {
         return { info: {}, lines: [] };
       },
+      option() {},
       stop() {},
       dispose() {},
     };

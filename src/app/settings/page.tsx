@@ -74,7 +74,7 @@ export default function SettingsPage() {
           <ToggleRow
             id="evaluation-bar"
             label="Evaluation bar"
-            description="Reserved for the analysis panel and mutually-enabled live evaluation."
+            description="Show the Stockfish evaluation bar beside the board in bot games (analysis and live multiplayer always show their own)."
             checked={settings.evaluationBarEnabled}
             onCheckedChange={settings.setEvaluationBarEnabled}
           />
