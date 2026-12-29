@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "next-themes";
 import {
   LayoutDashboard,
   Swords,
@@ -18,12 +17,14 @@ import {
   UserRound,
   LogOut,
   Users,
-  Sun,
-  Moon,
   ChevronRight,
   PanelLeft,
   Maximize2,
   Minimize2,
+  Dices,
+  Gamepad2,
+  BookOpen,
+  LayoutGrid,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { signOutAction } from "@/lib/auth-actions";
 import { useSettings } from "@/stores/settings-store";
 import { cn } from "@/lib/utils";
@@ -45,8 +47,13 @@ interface NavItem {
   icon: typeof Swords;
 }
 
-/** Grouped navigation: one flat list reads like a sitemap, groups read like a product. */
-const NAV_GROUPS: Array<{ label?: string; items: NavItem[] }> = [
+interface NavGroup {
+  label?: string;
+  items: NavItem[];
+}
+
+/** ChessVerse navigation — unchanged by the multi-game shell (D22). */
+const CHESS_NAV_GROUPS: NavGroup[] = [
   {
     items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
   },
@@ -72,27 +79,69 @@ const NAV_GROUPS: Array<{ label?: string; items: NavItem[] }> = [
   },
 ];
 
-const NAV_FOOTER: NavItem[] = [
+/** Ludo gets its own shell; "All games" returns to the splash picker. */
+const LUDO_NAV_GROUPS: NavGroup[] = [
+  {
+    items: [{ href: "/ludo", label: "Ludo Home", icon: Dices }],
+  },
+  {
+    label: "Play",
+    items: [
+      { href: "/ludo/play", label: "Local table", icon: Gamepad2 },
+      { href: "/ludo/multiplayer", label: "Multiplayer", icon: Users },
+      { href: "/ludo/rules", label: "Rules", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Switch game",
+    items: [
+      { href: "/", label: "All games", icon: LayoutGrid },
+      { href: "/dashboard", label: "Chess", icon: Swords },
+    ],
+  },
+];
+
+const CHESS_NAV_FOOTER: NavItem[] = [
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
 
-const ALL_NAV_ITEMS: NavItem[] = [
-  ...NAV_GROUPS.flatMap((group) => group.items),
-  ...NAV_FOOTER,
-];
-
+/**
+ * Active-state rule. `/` (the game picker) and `/ludo` (the Ludo overview)
+ * are exact matches so they do not stay lit on every child route; the other
+ * entries keep the original prefix behaviour (`/games/123` lights "My Games").
+ */
 function isActive(pathname: string, href: string): boolean {
+  if (href === "/" || href === "/ludo") return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function isLudoPath(pathname: string): boolean {
+  return pathname === "/ludo" || pathname.startsWith("/ludo/");
 }
 
 /** Compact top-bar label; the page's own `PageHeader` remains the real h1. */
 function pageLabel(pathname: string): string {
-  if (pathname === "/") return "Dashboard";
+  if (pathname === "/") return "Home";
+  if (isLudoPath(pathname)) {
+    if (/^\/ludo\/room\/[^/]+/.test(pathname)) return "Game room";
+    if (/^\/ludo\/play/.test(pathname)) return "Local table";
+    if (/^\/ludo\/multiplayer/.test(pathname)) return "Multiplayer";
+    if (/^\/ludo\/rules/.test(pathname)) return "Rules";
+    if (pathname === "/ludo") return "Ludo";
+    return "Ludo";
+  }
   if (/^\/multiplayer\/[^/]+/.test(pathname)) return "Game room";
   if (/^\/multiplayer\/join/.test(pathname)) return "Join game";
   if (/^\/games\/[^/]+/.test(pathname)) return "Game details";
-  const match = ALL_NAV_ITEMS.find((item) => isActive(pathname, item.href));
-  if (match) return match.label;
+  if (pathname === "/dashboard") return "Dashboard";
+  for (const group of CHESS_NAV_GROUPS) {
+    for (const item of group.items) {
+      if (isActive(pathname, item.href)) return item.label;
+    }
+  }
+  for (const item of CHESS_NAV_FOOTER) {
+    if (isActive(pathname, item.href)) return item.label;
+  }
   if (pathname.startsWith("/signin")) return "Sign in";
   return "HAK";
 }
@@ -140,15 +189,17 @@ function NavItemLink({
 }
 
 function NavList({
+  groups,
   pathname,
   onNavigate,
 }: {
+  groups: NavGroup[];
   pathname: string;
   onNavigate?: () => void;
 }) {
   return (
     <nav aria-label="Primary" className="flex flex-col gap-4">
-      {NAV_GROUPS.map((group) => (
+      {groups.map((group) => (
         <div key={group.label ?? "root"} className="flex flex-col gap-1">
           {group.label ? (
             <p className="nav-group-label px-2.5 pb-0.5 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-dim/90">
@@ -169,10 +220,10 @@ function NavList({
   );
 }
 
-function Brand() {
+function Brand({ href }: { href: string }) {
   return (
     <Link
-      href="/dashboard"
+      href={href}
       className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       aria-label="HAK — Horse and King home"
     >
@@ -257,27 +308,6 @@ function ProfileMenu({
   );
 }
 
-/** Sun/moon are CSS-toggled (`.dark` class) so there is no hydration flicker. */
-function ThemeToggle() {
-  const { setTheme } = useTheme();
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label="Toggle colour theme"
-      title="Toggle colour theme"
-      onClick={() => {
-        const isLight = document.documentElement.classList.contains("light");
-        setTheme(isLight ? "dark" : "light");
-      }}
-    >
-      <Sun className="dark:hidden" />
-      <Moon className="hidden dark:block" />
-    </Button>
-  );
-}
-
 function AvatarMark({ user }: { user: SessionUser | null }) {
   const initial = (user?.name ?? user?.email ?? "").trim().charAt(0).toUpperCase();
   return (
@@ -295,6 +325,10 @@ function AvatarMark({ user }: { user: SessionUser | null }) {
  * mobile, and a slim top bar carrying the breadcrumb, theme toggle and
  * profile menu.
  *
+ * `/` is the game picker splash and renders bare (no sidebar or top bar).
+ * Everything else keeps the same shell; Ludo routes swap in their own
+ * navigation group and a `HAK › Ludo › page` breadcrumb (D22).
+ *
  * The profile menu reflects the real Auth.js session (Phase 5): it fetches
  * `/api/auth/session` once per navigation, offers working sign-in /
  * sign-out, and — when a session appears — posts to `/api/auth/claim` so
@@ -303,6 +337,17 @@ function AvatarMark({ user }: { user: SessionUser | null }) {
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  if (pathname === "/") return <>{children}</>;
+  return <AppChrome pathname={pathname}>{children}</AppChrome>;
+}
+
+function AppChrome({
+  pathname,
+  children,
+}: {
+  pathname: string;
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
@@ -314,6 +359,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const focusMode = useSettings((s) => s.focusMode);
   const toggleSidebarCollapsed = useSettings((s) => s.toggleSidebarCollapsed);
   const toggleFocusMode = useSettings((s) => s.toggleFocusMode);
+
+  const ludo = isLudoPath(pathname);
+  const navGroups = ludo ? LUDO_NAV_GROUPS : CHESS_NAV_GROUPS;
+  const footerItems = ludo ? [] : CHESS_NAV_FOOTER;
+  const brandHref = ludo ? "/ludo" : "/dashboard";
+  const label = pageLabel(pathname);
 
   // Persisted layout preferences are applied as classes on <html> after mount
   // (not during render) so server HTML and the first client paint agree.
@@ -444,16 +495,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="app-sidebar sticky top-0 hidden h-screen w-[15rem] shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex xl:w-[15.5rem]">
         <div className="px-3 pb-4 pt-5">
-          <Brand />
+          <Brand href={brandHref} />
         </div>
         <div className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-3 pt-2">
-          <NavList pathname={pathname} />
+          <NavList groups={navGroups} pathname={pathname} />
         </div>
         <div className="border-t border-sidebar-border bg-black/[0.08] p-2">
-          {NAV_FOOTER.map((item) => (
+          {footerItems.map((item) => (
             <NavItemLink key={item.href} item={item} pathname={pathname} />
           ))}
-          <div className="mt-1">{accountRow}</div>
+          <div className={footerItems.length > 0 ? "mt-1" : undefined}>
+            {accountRow}
+          </div>
         </div>
       </aside>
 
@@ -474,7 +527,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </SheetTrigger>
             <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0">
               <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
-                <Brand />
+                <Brand href={brandHref} />
                 <Button
                   type="button"
                   variant="ghost"
@@ -486,10 +539,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Button>
               </div>
               <div className="scrollbar-thin flex-1 overflow-y-auto px-3 py-4">
-                <NavList pathname={pathname} onNavigate={() => setMobileOpen(false)} />
+                <NavList
+                  groups={navGroups}
+                  pathname={pathname}
+                  onNavigate={() => setMobileOpen(false)}
+                />
               </div>
               <div className="border-t border-sidebar-border p-2">
-                {NAV_FOOTER.map((item) => (
+                {footerItems.map((item) => (
                   <NavItemLink
                     key={item.href}
                     item={item}
@@ -497,20 +554,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onNavigate={() => setMobileOpen(false)}
                   />
                 ))}
-                <div className="mt-1">{accountRow}</div>
+                <div className={footerItems.length > 0 ? "mt-1" : undefined}>
+                  {accountRow}
+                </div>
               </div>
             </SheetContent>
           </Sheet>
 
-          {/* Breadcrumb: root › current page */}
+          {/* Breadcrumb: root › [game ›] current page */}
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-            <span className="hidden text-sm text-dim sm:inline">HAK</span>
-            <ChevronRight
-              aria-hidden="true"
-              className="hidden size-3.5 shrink-0 text-dim sm:block"
-            />
+            {ludo ? (
+              <>
+                <Link
+                  href="/"
+                  className="hidden text-sm text-dim transition-colors hover:text-foreground sm:inline"
+                >
+                  HAK
+                </Link>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="hidden size-3.5 shrink-0 text-dim sm:block"
+                />
+                <Link
+                  href="/ludo"
+                  className="hidden text-sm text-dim transition-colors hover:text-foreground sm:inline"
+                >
+                  Ludo
+                </Link>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="hidden size-3.5 shrink-0 text-dim sm:block"
+                />
+              </>
+            ) : (
+              <>
+                <span className="hidden text-sm text-dim sm:inline">HAK</span>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="hidden size-3.5 shrink-0 text-dim sm:block"
+                />
+              </>
+            )}
             <span className="truncate text-sm font-medium text-foreground">
-              {pageLabel(pathname)}
+              {label}
             </span>
           </nav>
 

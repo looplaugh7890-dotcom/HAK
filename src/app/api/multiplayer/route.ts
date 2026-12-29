@@ -51,13 +51,13 @@ export async function POST(request: NextRequest) {
 
   try {
     await connectDB();
-    const { roomId, inviteToken } = await createMultiplayerGame(
+    const { roomId, inviteToken, hostColor } = await createMultiplayerGame(
       hostId,
       hostName,
       parsed.data,
     );
     return NextResponse.json(
-      { roomId, inviteToken, guest: !session?.user?.id },
+      { roomId, inviteToken, hostColor, guest: !session?.user?.id },
       { status: 201 },
     );
   } catch (err) {

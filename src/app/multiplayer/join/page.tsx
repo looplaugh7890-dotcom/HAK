@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { connectDB, isDatabaseConfigured } from "@/lib/mongodb";
 import { hashInviteToken } from "@/lib/api/multiplayer";
+import { openSeatColor } from "@/lib/multiplayer/sides";
 import { MultiplayerGame, type MultiplayerStatus } from "@/models/MultiplayerGame";
 import { JoinGate } from "@/components/multiplayer/JoinGate";
 
@@ -27,6 +28,8 @@ type JoinResult =
       state: "ok";
       roomId: string;
       hostName: string;
+      hostColor: "w" | "b";
+      yourColor: "w" | "b";
       timeControl: string;
       status: MultiplayerStatus;
     };
@@ -44,14 +47,22 @@ async function lookupInvite(normalized: string): Promise<JoinResult> {
     const doc = await MultiplayerGame.findOne({
       invitationTokenHash: hashInviteToken(normalized),
     })
-      .select("roomId status whitePlayer.name timeControl")
+      .select("roomId status whitePlayer blackPlayer timeControl")
       .lean();
 
     if (!doc) return { state: "missing" };
+    // The host may sit on either side (D23); the invite takes the open seat.
+    const hostColor: "w" | "b" = doc.whitePlayer ? "w" : "b";
+    const yourColor =
+      openSeatColor(doc.whitePlayer !== null, doc.blackPlayer !== null) ??
+      (hostColor === "w" ? "b" : "w");
     return {
       state: "ok",
       roomId: doc.roomId,
-      hostName: doc.whitePlayer.name,
+      hostName:
+        doc.whitePlayer?.name ?? doc.blackPlayer?.name ?? "The host",
+      hostColor,
+      yourColor,
       timeControl: doc.timeControl,
       status: doc.status,
     };
@@ -119,6 +130,8 @@ export default async function JoinPage({ searchParams }: PageProps) {
         roomId={result.roomId}
         token={normalized}
         hostName={result.hostName}
+        hostColor={result.hostColor}
+        yourColor={result.yourColor}
         timeControl={result.timeControl}
         status={result.status}
       />

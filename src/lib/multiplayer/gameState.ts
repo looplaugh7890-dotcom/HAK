@@ -46,7 +46,8 @@ export interface LiveGame {
   moveSequence: number;
   liveEvaluationEnabled: boolean;
   liveEvaluationConsent: Record<string, boolean>;
-  whiteName: string;
+  /** Null while that seat is still open (the host may have taken either colour). */
+  whiteName: string | null;
   blackName: string | null;
   /** Runtime-only: which colours currently have a live socket. */
   connected: Record<MoveColor, boolean>;
@@ -76,7 +77,10 @@ export interface PublicGameState {
     activeColor: MoveColor | null;
     startedAt: number | null;
   };
-  players: { white: { name: string }; black: { name: string } | null };
+  players: {
+    white: { name: string } | null;
+    black: { name: string } | null;
+  };
   connected: Record<MoveColor, boolean>;
   liveEvaluationEnabled: boolean;
   liveEvaluationConsent: Record<string, boolean>;
@@ -119,7 +123,7 @@ export function loadFromDoc(doc: MultiplayerGameDocument): LiveGame {
     moveSequence: doc.moveSequence,
     liveEvaluationEnabled: doc.liveEvaluationEnabled,
     liveEvaluationConsent: { ...doc.liveEvaluationConsent },
-    whiteName: doc.whitePlayer.name,
+    whiteName: doc.whitePlayer?.name ?? null,
     blackName: doc.blackPlayer?.name ?? null,
     connected: { w: false, b: false },
     finishedAt: doc.finishedAt,
@@ -148,7 +152,7 @@ export function toPublicState(live: LiveGame): PublicGameState {
       startedAt: live.clock.startedAt,
     },
     players: {
-      white: { name: live.whiteName },
+      white: live.whiteName ? { name: live.whiteName } : null,
       black: live.blackName ? { name: live.blackName } : null,
     },
     connected: { ...live.connected },
@@ -167,7 +171,7 @@ export function gamePgn(live: LiveGame): string {
   for (const move of live.moves) chess.move(move.san);
   chess.setHeader("Event", "HAK multiplayer");
   chess.setHeader("Site", "HAK (Horse and King)");
-  chess.setHeader("White", live.whiteName);
+  chess.setHeader("White", live.whiteName ?? "Waiting for opponent");
   chess.setHeader("Black", live.blackName ?? "Waiting for opponent");
   chess.setHeader("Result", live.result ?? "*");
   if (live.initialFen) {

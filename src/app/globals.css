@@ -157,6 +157,23 @@
   --board-last-move: rgb(247 247 105 / 0.42);
   --board-check: rgb(214 82 62 / 0.72);
   --board-selected: rgb(127 211 160 / 0.55);
+
+  /* Ludo table: vivid Ludo King-inspired corners on a bright blue patterned frame (D23) */
+  --ludo-red: #f03e48;
+  --ludo-red-deep: #a90f1f;
+  --ludo-green: #1db954;
+  --ludo-green-deep: #0a7a35;
+  --ludo-yellow: #ffcc1a;
+  --ludo-yellow-deep: #b87f00;
+  --ludo-blue: #2094f3;
+  --ludo-blue-deep: #0a57b8;
+  --ludo-paper: #fbf7e9;
+  --ludo-paper-alt: #efe7cf;
+  --ludo-board: #0b2c78;
+  --ludo-board-line: rgb(36 28 14 / 0.16);
+  --ludo-board-ink: #1e1a12;
+  --ludo-frame-a: #2d7bff;
+  --ludo-frame-b: #0f3fa8;
 }
 
 /*
@@ -222,6 +239,23 @@
 
   --eval-white: #fbfbf8;
   --eval-black: #2f3630;
+
+  /* Ludo table under the porcelain light theme: still bright and saturated (D23) */
+  --ludo-red: #e9323f;
+  --ludo-red-deep: #a40d1c;
+  --ludo-green: #12a94b;
+  --ludo-green-deep: #087232;
+  --ludo-yellow: #f4bb08;
+  --ludo-yellow-deep: #a96e00;
+  --ludo-blue: #1684e8;
+  --ludo-blue-deep: #0a51ae;
+  --ludo-paper: #fffdf6;
+  --ludo-paper-alt: #f4ecd7;
+  --ludo-board: #0b2c78;
+  --ludo-board-line: rgb(36 28 14 / 0.14);
+  --ludo-board-ink: #1f1a10;
+  --ludo-frame-a: #3b8dff;
+  --ludo-frame-b: #1447b8;
 }
 
 .dark {
@@ -356,9 +390,846 @@
     color: transparent;
   }
 
+  /* ---------------------------------------------------------------------
+   * Ludo table (D22)
+   * ------------------------------------------------------------------
+   * Colour contract: any element with `data-ludo-color` resolves
+   * `--ludo-fill`, `--ludo-deep` and `--ludo-on` (foreground on fill), so
+   * seats, avatars, board lanes, yards and tokens all draw from one palette.
+   * `.is-muted` dims colours that are not seated at the current table size.
+   */
+  [data-ludo-color="red"] {
+    --ludo-fill: var(--ludo-red);
+    --ludo-deep: var(--ludo-red-deep);
+    --ludo-on: #ffffff;
+  }
+  [data-ludo-color="green"] {
+    --ludo-fill: var(--ludo-green);
+    --ludo-deep: var(--ludo-green-deep);
+    --ludo-on: #ffffff;
+  }
+  [data-ludo-color="yellow"] {
+    --ludo-fill: var(--ludo-yellow);
+    --ludo-deep: var(--ludo-yellow-deep);
+    --ludo-on: #2a1c00;
+  }
+  [data-ludo-color="blue"] {
+    --ludo-fill: var(--ludo-blue);
+    --ludo-deep: var(--ludo-blue-deep);
+    --ludo-on: #ffffff;
+  }
+  [data-ludo-color].is-muted {
+    --ludo-fill: color-mix(in srgb, var(--ludo-board-ink) 9%, var(--ludo-paper));
+    --ludo-deep: color-mix(in srgb, var(--ludo-board-ink) 17%, var(--ludo-paper));
+    --ludo-on: color-mix(in srgb, var(--ludo-board-ink) 45%, var(--ludo-paper));
+  }
+
+  .ludo-board-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 1.9rem;
+    padding: clamp(0.5rem, 1.5vw, 0.95rem);
+    background:
+      repeating-linear-gradient(
+        135deg,
+        rgb(255 255 255 / 0.08) 0 0.55rem,
+        transparent 0.55rem 1.1rem
+      ),
+      repeating-linear-gradient(
+        45deg,
+        rgb(255 255 255 / 0.05) 0 0.55rem,
+        transparent 0.55rem 1.1rem
+      ),
+      radial-gradient(
+        circle at 8% 6%,
+        color-mix(in srgb, var(--ludo-yellow) 30%, transparent),
+        transparent 34%
+      ),
+      radial-gradient(
+        circle at 94% 96%,
+        color-mix(in srgb, var(--ludo-red) 26%, transparent),
+        transparent 36%
+      ),
+      radial-gradient(
+        120% 90% at 50% -12%,
+        rgb(255 255 255 / 0.28),
+        transparent 55%
+      ),
+      linear-gradient(155deg, var(--ludo-frame-a) 0%, var(--ludo-frame-b) 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 0 0 1px rgb(255 255 255 / 0.2),
+      0 0 0 1px rgb(7 24 72 / 0.55),
+      0 30px 60px -28px color-mix(in srgb, var(--ludo-blue) 55%, black),
+      0 16px 36px -24px rgb(0 0 0 / 0.7);
+    animation: ludo-frame-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .light .ludo-board-frame {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.55),
+      inset 0 0 0 1px rgb(255 255 255 / 0.24),
+      0 0 0 1px rgb(7 24 72 / 0.45),
+      0 26px 52px -28px color-mix(in srgb, var(--ludo-blue) 55%, black),
+      0 14px 28px -22px rgb(0 0 0 / 0.35);
+  }
+
+  /* Dice bands: Top = Red/Green, Bottom = Blue/Yellow, each dock on its own side. */
+  .ludo-dice-band {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.4rem;
+    align-items: center;
+    min-height: 2.55rem;
+  }
+  .ludo-board-frame.has-dice .ludo-dice-band-top {
+    padding-bottom: clamp(0.28rem, 0.7vw, 0.45rem);
+  }
+  .ludo-board-frame.has-dice .ludo-dice-band-bottom {
+    padding-top: clamp(0.28rem, 0.7vw, 0.45rem);
+  }
+  .ludo-dice-slot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 0;
+  }
+  .ludo-dice-slot.is-right {
+    justify-content: flex-end;
+  }
+  .ludo-dice-dock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.2rem 0.55rem 0.2rem 0.22rem;
+    border-radius: 0.95rem;
+    color: var(--ludo-on);
+    background:
+      radial-gradient(
+        110% 150% at 16% 0%,
+        rgb(255 255 255 / 0.3),
+        transparent 55%
+      ),
+      linear-gradient(
+        155deg,
+        var(--ludo-fill) 0%,
+        color-mix(in srgb, var(--ludo-fill) 76%, var(--ludo-deep)) 55%,
+        var(--ludo-deep) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.42),
+      inset 0 0 0 1px rgb(255 255 255 / 0.16),
+      0 2px 0 rgb(0 0 0 / 0.22),
+      0 10px 18px -12px rgb(0 0 0 / 0.7);
+  }
+  .ludo-dice-dock.is-right {
+    flex-direction: row-reverse;
+    padding: 0.2rem 0.22rem 0.2rem 0.55rem;
+    text-align: right;
+  }
+  .ludo-dice-dock.is-active {
+    border-radius: 1rem;
+  }
+  .ludo-dice-dock.is-can-roll {
+    animation: ludo-dock-glow 1.7s ease-in-out infinite;
+  }
+  .ludo-dice-dock .ludo-dice-in-dock {
+    width: clamp(2.05rem, 5vw, 2.55rem);
+    height: clamp(2.05rem, 5vw, 2.55rem);
+    border-radius: 24%;
+  }
+  .ludo-dice-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.02rem;
+    min-width: 0;
+    line-height: 1.12;
+  }
+  .ludo-dice-name {
+    display: flex;
+    align-items: center;
+    gap: 0.28rem;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ludo-dice-tag {
+    flex-shrink: 0;
+    padding: 0.05rem 0.3rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ludo-on) 16%, transparent);
+    font-size: 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .ludo-dice-prompt {
+    color: color-mix(in srgb, var(--ludo-on) 86%, transparent);
+    font-size: clamp(0.54rem, 1.3vw, 0.66rem);
+    font-weight: 600;
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+  }
+  .ludo-dice-prompt.is-cta {
+    color: var(--ludo-on);
+    animation: ludo-dice-cta 1.5s ease-in-out infinite;
+  }
+  .ludo-dice-dock.is-idle {
+    gap: 0.36rem;
+    padding: 0.27rem 0.62rem;
+    border-radius: 999px;
+    color: #ffffff;
+    background: rgb(6 22 58 / 0.62);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      0 6px 14px -10px rgb(0 0 0 / 0.7);
+    backdrop-filter: blur(4px);
+  }
+  .ludo-dice-dock.is-idle .ludo-dice-name {
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+  .ludo-dice-dock.is-idle .ludo-dice-tag {
+    background: rgb(255 255 255 / 0.16);
+  }
+  .ludo-dice-idle-dot {
+    flex-shrink: 0;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: var(--ludo-fill);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--ludo-fill) 28%, transparent),
+      0 0 8px var(--ludo-fill);
+  }
+
+  .ludo-board {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 1.1rem;
+    background: var(--ludo-paper);
+    user-select: none;
+    isolation: isolate;
+    box-shadow:
+      0 0 0 2px rgb(255 255 255 / 0.7),
+      0 0 0 4px rgb(7 24 72 / 0.38),
+      0 1px 0 rgb(255 255 255 / 0.5) inset,
+      0 12px 28px -16px rgb(0 0 0 / 0.6);
+  }
+
+  /* Yards: the four 6×6 corners, each with a paper plate for resting tokens. */
+  .ludo-yard,
+  .ludo-yard-halo {
+    position: absolute;
+    width: 40%;
+    height: 40%;
+    border-radius: 15%;
+  }
+  .ludo-yard {
+    background:
+      radial-gradient(
+        120% 110% at 28% 18%,
+        color-mix(in srgb, var(--ludo-fill) 66%, white),
+        transparent 56%
+      ),
+      linear-gradient(
+        155deg,
+        var(--ludo-fill) 0%,
+        color-mix(in srgb, var(--ludo-fill) 80%, var(--ludo-deep)) 58%,
+        var(--ludo-deep) 100%
+      );
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.42),
+      inset 0 0 0 3px color-mix(in srgb, var(--ludo-deep) 26%, transparent),
+      inset 0 -8px 18px -12px rgb(0 0 0 / 0.4);
+    transition:
+      filter 250ms ease,
+      box-shadow 250ms ease;
+  }
+  .ludo-yard.is-muted {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--ludo-fill) 82%, var(--ludo-paper)),
+      color-mix(in srgb, var(--ludo-deep) 78%, var(--ludo-paper))
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ludo-board-ink) 12%, transparent),
+      inset 0 -8px 18px -12px rgb(0 0 0 / 0.16);
+  }
+  .ludo-yard.is-turn {
+    filter: brightness(1.06) saturate(1.1);
+    box-shadow:
+      inset 0 0 0 2px rgb(255 255 255 / 0.7),
+      inset 0 0 0 5px color-mix(in srgb, var(--ludo-deep) 30%, transparent),
+      inset 0 -8px 18px -12px rgb(0 0 0 / 0.4);
+  }
+  .ludo-yard-plate {
+    position: absolute;
+    inset: 17%;
+    border-radius: 18%;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.9), transparent 45%),
+      color-mix(in srgb, var(--ludo-paper) 92%, white);
+    box-shadow:
+      inset 0 0 0 1.5px color-mix(in srgb, var(--ludo-deep) 28%, transparent),
+      inset 0 2px 8px rgb(255 255 255 / 0.85),
+      0 0.6cqw 1.4cqw rgb(0 0 0 / 0.24);
+  }
+  .ludo-yard-label {
+    position: absolute;
+    left: 50%;
+    bottom: 3.4%;
+    z-index: 3;
+    max-width: 86%;
+    padding: 0.16em 0.6em;
+    transform: translateX(-50%);
+    border-radius: 999px;
+    background: rgb(7 20 44 / 0.62);
+    color: #ffffff;
+    font-size: clamp(0.56rem, 2cqw, 0.88rem);
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      0 2px 6px rgb(0 0 0 / 0.28);
+    backdrop-filter: blur(3px);
+    pointer-events: none;
+  }
+  .ludo-yard.is-turn .ludo-yard-label {
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--ludo-deep) 90%, black),
+      var(--ludo-deep)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      0 0 0 1px rgb(255 255 255 / 0.35),
+      0 0 0.9cqw color-mix(in srgb, var(--ludo-fill) 50%, transparent);
+  }
+  .ludo-yard-halo {
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow:
+      0 0 0 0.35cqw color-mix(in srgb, var(--ludo-fill) 88%, white),
+      0 0 0 0.75cqw color-mix(in srgb, var(--ludo-fill) 36%, transparent),
+      0 0 3.5cqw 0.6cqw color-mix(in srgb, var(--ludo-fill) 48%, transparent);
+    transition: opacity 250ms ease;
+  }
+  .ludo-yard-halo.is-turn {
+    opacity: 1;
+    animation: ludo-turn-pulse 1.8s ease-in-out infinite;
+  }
+
+  /* Track and home-lane cells (each 1/15 of the board). */
+  .ludo-cell {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(100% / 15);
+    height: calc(100% / 15);
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--ludo-paper) 90%, white),
+      var(--ludo-paper)
+    );
+    box-shadow: inset 0 0 0 0.5px var(--ludo-board-line);
+    color: var(--ludo-board-ink);
+    line-height: 1;
+  }
+  .ludo-cell-lane {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--ludo-fill) 76%, white) 0%,
+      var(--ludo-fill) 46%,
+      color-mix(in srgb, var(--ludo-deep) 88%, black) 100%
+    );
+    box-shadow:
+      inset 0 0 0 0.5px color-mix(in srgb, var(--ludo-deep) 62%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.35);
+  }
+  .ludo-cell-lane.is-muted {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--ludo-fill) 82%, var(--ludo-paper)),
+      color-mix(in srgb, var(--ludo-deep) 82%, var(--ludo-paper))
+    );
+  }
+  .ludo-cell-start {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--ludo-fill) 72%, white) 0%,
+      var(--ludo-fill) 44%,
+      var(--ludo-deep) 100%
+    );
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--ludo-deep) 65%, transparent),
+      inset 0 1px 0 rgb(255 255 255 / 0.35);
+    color: var(--ludo-on);
+  }
+  .ludo-cell-start.is-muted {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--ludo-fill) 85%, var(--ludo-paper)),
+      color-mix(in srgb, var(--ludo-deep) 85%, var(--ludo-paper))
+    );
+  }
+  .ludo-cell-star {
+    background:
+      radial-gradient(
+        circle at 50% 46%,
+        color-mix(in srgb, var(--ludo-yellow) 42%, white),
+        transparent 72%
+      ),
+      color-mix(in srgb, var(--ludo-yellow) 18%, var(--ludo-paper));
+    color: color-mix(in srgb, var(--ludo-yellow-deep) 88%, #7a4a00);
+  }
+  .ludo-cell-glyph {
+    font-size: 3.3cqw;
+    font-weight: 800;
+    line-height: 1;
+    opacity: 0.95;
+    text-shadow: 0 0.2cqw 0.35cqw rgb(0 0 0 / 0.2);
+  }
+  .ludo-cell-star .ludo-cell-glyph {
+    font-size: 3.6cqw;
+    text-shadow:
+      0 1px 0 rgb(255 255 255 / 0.7),
+      0 0.2cqw 0.3cqw rgb(120 70 0 / 0.25);
+  }
+
+  /* Centre: four home triangles meeting at the gold crown badge. */
+  .ludo-centre {
+    position: absolute;
+    left: 40%;
+    top: 40%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 20%;
+    height: 20%;
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.2),
+      inset 0 0 2cqw rgb(255 255 255 / 0.18);
+  }
+  .ludo-centre-badge {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 36%;
+    aspect-ratio: 1;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 35% 28%,
+      #fff8d8 0%,
+      #ffd75a 55%,
+      #e5a400 100%
+    );
+    color: #6b3c00;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      0 0 0 1px rgb(107 60 0 / 0.35),
+      0 0.5cqw 1.2cqw rgb(0 0 0 / 0.35);
+  }
+  .ludo-centre-crown {
+    width: 3.4cqw;
+    height: 3.4cqw;
+  }
+
+  /* Destination hints for legal moves (under the tokens). */
+  .ludo-move-hint {
+    position: absolute;
+    z-index: 4;
+    width: 5%;
+    aspect-ratio: 1 / 1;
+    transform: translate(-50%, -50%);
+    border-radius: 999px;
+    border: 2px dashed color-mix(in srgb, var(--ludo-fill) 78%, var(--ludo-board-ink));
+    background: color-mix(in srgb, var(--ludo-fill) 18%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ludo-paper) 35%, transparent);
+    pointer-events: none;
+    animation: ludo-hint-pulse 1.25s ease-in-out infinite;
+  }
+
+  /* Tokens: glossy beads that glide between squares. */
+  .ludo-token {
+    position: absolute;
+    z-index: 6;
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background:
+      radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.92) 0%,
+        rgb(255 255 255 / 0.3) 22%,
+        transparent 42%
+      ),
+      radial-gradient(
+        circle at 50% 58%,
+        color-mix(in srgb, var(--ludo-fill) 76%, white) 0%,
+        var(--ludo-fill) 48%,
+        var(--ludo-deep) 100%
+      );
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--ludo-deep) 82%, black),
+      0 0 0 0.42cqw color-mix(in srgb, var(--ludo-fill) 24%, transparent),
+      0 0.6cqw 1.1cqw rgb(0 0 0 / 0.45),
+      inset 0 -0.35cqw 0.7cqw rgb(0 0 0 / 0.3),
+      inset 0 0.3cqw 0.35cqw rgb(255 255 255 / 0.45);
+    transition:
+      left 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 240ms ease,
+      height 240ms ease,
+      box-shadow 180ms ease,
+      filter 180ms ease;
+  }
+  .ludo-token::after {
+    content: "";
+    position: absolute;
+    inset: 24%;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.55);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16);
+  }
+  .ludo-token:disabled {
+    cursor: default;
+  }
+  .ludo-token.is-moved {
+    z-index: 8;
+    animation: ludo-token-land 420ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  }
+  .ludo-token.is-legal {
+    z-index: 9;
+    cursor: pointer;
+    animation: ludo-token-pulse 1.25s ease-in-out infinite;
+  }
+  .ludo-token.is-legal:hover {
+    filter: brightness(1.12) saturate(1.05);
+  }
+  .ludo-token.is-legal:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  /* Die: ivory cube with ink pips. */
+  .ludo-die {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    flex-shrink: 0;
+    gap: 9%;
+    width: 3.35rem;
+    height: 3.35rem;
+    padding: 16%;
+    border: 0;
+    border-radius: 26%;
+    background: radial-gradient(
+      120% 120% at 28% 16%,
+      #ffffff 0%,
+      #f5f1e6 52%,
+      #d9d2be 100%
+    );
+    box-shadow:
+      0 0 0 1px rgb(20 32 26 / 0.3),
+      0 2px 0 0 rgb(20 32 26 / 0.22),
+      0 12px 22px -12px rgb(0 0 0 / 0.65),
+      inset 0 1px 0 #ffffff;
+    transition:
+      transform 160ms ease,
+      box-shadow 160ms ease;
+  }
+  .ludo-die-lg {
+    width: 4rem;
+    height: 4rem;
+  }
+  .ludo-die-pip {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 34% 28%,
+      #48554d 0%,
+      #17201a 62%,
+      #070b09 100%
+    );
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.28);
+  }
+  .ludo-die-pip.is-off {
+    visibility: hidden;
+  }
+  .ludo-die-interactive {
+    cursor: pointer;
+  }
+  .ludo-die-interactive:hover:not(:disabled) {
+    transform: translateY(-2px) rotate(-3deg);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ludo-fill, var(--primary)) 70%, transparent),
+      0 3px 0 0 rgb(20 32 26 / 0.22),
+      0 16px 26px -12px rgb(0 0 0 / 0.6),
+      0 0 0 4px color-mix(in srgb, var(--ludo-fill, var(--primary)) 26%, transparent),
+      inset 0 1px 0 #ffffff;
+  }
+  .ludo-die-interactive:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+  .ludo-die-interactive:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .ludo-die-interactive:disabled {
+    cursor: default;
+  }
+  .ludo-die.is-rolling {
+    animation: ludo-die-roll 460ms cubic-bezier(0.3, 1.35, 0.5, 1) both;
+  }
+  .ludo-die.is-rolling .ludo-die-pip {
+    animation: ludo-pip-pop 460ms ease both;
+  }
+
+  /* Seat cards and avatars (local players, waiting room, voice and chat). */
+  .ludo-seat {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    border-radius: 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    padding: 0.5rem 0.65rem;
+    transition:
+      border-color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+  .ludo-seat.is-active {
+    border-color: color-mix(in srgb, var(--ludo-fill) 62%, var(--border));
+    background: color-mix(in srgb, var(--ludo-fill) 10%, var(--surface));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ludo-fill) 32%, transparent),
+      0 12px 26px -20px color-mix(in srgb, var(--ludo-fill) 85%, transparent);
+  }
+  .ludo-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 999px;
+    color: var(--ludo-on);
+    background: radial-gradient(
+      circle at 30% 24%,
+      color-mix(in srgb, var(--ludo-fill) 68%, white),
+      var(--ludo-fill) 54%,
+      var(--ludo-deep)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 3px 8px rgb(0 0 0 / 0.38);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .ludo-avatar-sm {
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.68rem;
+  }
+  .ludo-pip-dot {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ludo-board-ink) 16%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ludo-board-ink) 22%, transparent);
+    transition:
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+  .ludo-pip-dot.is-filled {
+    background: var(--ludo-fill);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ludo-deep) 70%, transparent),
+      0 0 8px color-mix(in srgb, var(--ludo-fill) 55%, transparent);
+  }
+
+  @keyframes ludo-frame-in {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.992);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes ludo-token-land {
+    0% {
+      transform: translate(-50%, -50%) scale(0.82);
+    }
+    55% {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+    100% {
+      transform: translate(-50%, -50%) scale(1);
+    }
+  }
+  @keyframes ludo-dock-glow {
+    0%,
+    100% {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.42),
+        inset 0 0 0 1px rgb(255 255 255 / 0.16),
+        0 2px 0 rgb(0 0 0 / 0.22),
+        0 0 0 0 color-mix(in srgb, var(--ludo-fill) 0%, transparent),
+        0 8px 18px -10px rgb(0 0 0 / 0.65);
+    }
+    50% {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.42),
+        inset 0 0 0 1px rgb(255 255 255 / 0.16),
+        0 2px 0 rgb(0 0 0 / 0.22),
+        0 0 0 0.34rem color-mix(in srgb, var(--ludo-fill) 34%, transparent),
+        0 8px 26px -8px color-mix(in srgb, var(--ludo-fill) 72%, transparent);
+    }
+  }
+  @keyframes ludo-dice-cta {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.68;
+    }
+  }
+  @keyframes ludo-token-pulse {
+    0%,
+    100% {
+      transform: translate(-50%, -50%) scale(1);
+      box-shadow:
+        0 0 0 1.5px color-mix(in srgb, var(--ludo-deep) 82%, black),
+        0 0 0 0.42cqw color-mix(in srgb, var(--ludo-fill) 26%, transparent),
+        0 0 0 0 color-mix(in srgb, var(--ludo-fill) 0%, transparent),
+        0 0.6cqw 1.1cqw rgb(0 0 0 / 0.45),
+        inset 0 -0.35cqw 0.7cqw rgb(0 0 0 / 0.3),
+        inset 0 0.3cqw 0.35cqw rgb(255 255 255 / 0.45);
+    }
+    50% {
+      transform: translate(-50%, -50%) scale(1.1);
+      box-shadow:
+        0 0 0 1.5px color-mix(in srgb, var(--ludo-deep) 82%, black),
+        0 0 0 0.42cqw color-mix(in srgb, var(--ludo-fill) 30%, transparent),
+        0 0 0 1.4cqw color-mix(in srgb, var(--ludo-fill) 42%, transparent),
+        0 0.6cqw 1.1cqw rgb(0 0 0 / 0.45),
+        inset 0 -0.35cqw 0.7cqw rgb(0 0 0 / 0.3),
+        inset 0 0.3cqw 0.35cqw rgb(255 255 255 / 0.45);
+    }
+  }
+  @keyframes ludo-hint-pulse {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: translate(-50%, -50%) scale(0.88);
+    }
+    50% {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.06);
+    }
+  }
+  @keyframes ludo-turn-pulse {
+    0%,
+    100% {
+      opacity: 0.72;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes ludo-die-roll {
+    0% {
+      transform: translateY(-6px) rotate(-22deg) scale(0.9);
+    }
+    45% {
+      transform: translateY(2px) rotate(14deg) scale(1.06);
+    }
+    75% {
+      transform: translateY(-1px) rotate(-5deg) scale(0.99);
+    }
+    100% {
+      transform: translateY(0) rotate(0deg) scale(1);
+    }
+  }
+  @keyframes ludo-pip-pop {
+    0% {
+      opacity: 0.25;
+      transform: scale(0.6);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  /* Splash screen ambient wash: chess emerald + the four Ludo corners. */
+  .splash-wash {
+    background-image:
+      radial-gradient(
+        60rem 32rem at 12% -4%,
+        color-mix(in srgb, var(--ludo-green) 11%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        58rem 30rem at 88% 4%,
+        color-mix(in srgb, var(--primary) 12%, transparent),
+        transparent 64%
+      ),
+      radial-gradient(
+        52rem 30rem at 50% 112%,
+        color-mix(in srgb, var(--ludo-blue) 9%, transparent),
+        transparent 62%
+      );
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .panel-hover:hover {
       transform: none;
+    }
+
+    .ludo-board-frame,
+    .ludo-token,
+    .ludo-token.is-legal,
+    .ludo-token.is-moved,
+    .ludo-move-hint,
+    .ludo-yard-halo.is-turn,
+    .ludo-die,
+    .ludo-die.is-rolling,
+    .ludo-die.is-rolling .ludo-die-pip,
+    .ludo-dice-dock.is-can-roll,
+    .ludo-dice-prompt.is-cta {
+      animation: none !important;
+      transition: none !important;
     }
   }
 }

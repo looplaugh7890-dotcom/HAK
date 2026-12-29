@@ -173,6 +173,51 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       the documented template — setup documented and verified locally; the
       live service is switched to Railway Free after its trial
 
+## Ludo and multi-game splash — **done** (D22)
+
+- [x] Game picker splash at `/` (Chess -> `/dashboard`, Ludo -> `/ludo`) with
+      shared theme toggle and optional last-room link; app chrome hidden on `/`
+- [x] Pure Ludo library (`src/lib/ludo/`): types, 15x15 board geometry, rules
+      engine, three bot levels, pure token layout, wire protocol, validation
+      and browser helpers; `tests/ludo.test.ts` (26 tests)
+- [x] Local table `/ludo/play`: 2/3/4 players, human/bot seats, easy/medium/hard
+      bots, pass-and-play, legal-move hints, action log, result card; local
+      stats persisted under `chessverse_ludo_stats`
+- [x] Live rooms `/ludo/multiplayer` + `/ludo/room/[code]`: separate `/ludo`
+      Socket.IO namespace (`server/ludo.ts`) with in-memory rooms, seat tokens,
+      spectators, host bot roster edits, server-authoritative dice/moves,
+      server bot/away driver, rematch, 50-message ephemeral chat
+- [x] Ludo voice chat: WebRTC mesh signaled through the `/ludo` namespace,
+      STUN + optional `NEXT_PUBLIC_TURN_*` TURN config, mute/speaking UI,
+      honest unsupported/permission messages; `tests/ludo-socket.test.ts`
+      (12 tests)
+- [x] Separate Ludo shell/nav/breadcrumb in `AppShell`; rules page `/ludo/rules`;
+      overview `/ludo` with real local-record tiles; docs (D22, README)
+- [ ] Manual two-person voice check with real microphones on LAN and strict
+      NAT (headless verification covers blocked-microphone/unsupported paths
+      only) — **todo**
+- [ ] Ludo room/chat persistence or multi-replica support — **todo** (rooms and
+      chat are intentionally in-memory for now)
+
+## Ludo visual overhaul and chess side selection — **done** (D23)
+
+- [x] Ludo board visual overhaul: bright blue patterned frame, saturated
+      red/green/yellow/blue yards with white plates and team labels, coloured
+      start/home lanes, gold star safe cells and centre badge, vivid tokens
+- [x] Per-side dice docks: top band Red/Green, bottom band Blue/Yellow; idle
+      seats show compact pills, the active team shows its die and prompt on
+      its own side (interactive roll button when it is this browser's turn);
+      `LudoTurnCard` keeps status, legal-move chips and action ticker
+- [x] Lively animations: dice roll/pip pop, active dock glow, prompt pulse,
+      token landing pop and yard halo, board entrance, reduced-motion off
+- [x] Chess multiplayer side selection: host picks White/Black/Random in the
+      lobby, server resolves random from a crypto byte, host fills that seat,
+      invite takes the opposite seat, waiting/join copy names both colours,
+      White moves first and the clock starts when the guest joins
+- [x] Tests: `tests/multiplayer-sides.test.ts` (10 tests) plus existing 158;
+      docs updated (D23, README, roadmap); verified with `npx tsc --noEmit`,
+      `npm run lint`, `npm test` (168) and `npm run build`
+
 ---
 
 ## Known honest gaps

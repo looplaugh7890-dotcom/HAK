@@ -52,12 +52,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const state = toPublicState(loadFromDoc(doc));
 
     // Which colour this viewer occupies (null = spectator/guest not seated).
+    // The host may sit on either side (D23), so the slots decide first.
     let viewerColor: "w" | "b" | null = null;
     if (viewerId) {
-      if (viewerId === doc.hostId) viewerColor = "w";
-      else if (doc.blackPlayer && viewerId === doc.blackPlayer.id) {
-        viewerColor = "b";
-      } else if (viewerId === doc.whitePlayer.id) viewerColor = "w";
+      if (doc.whitePlayer && viewerId === doc.whitePlayer.id) viewerColor = "w";
+      else if (doc.blackPlayer && viewerId === doc.blackPlayer.id) viewerColor = "b";
+      else if (viewerId === doc.hostId) viewerColor = doc.whitePlayer ? "w" : "b";
     }
 
     return NextResponse.json({ state, viewerColor });

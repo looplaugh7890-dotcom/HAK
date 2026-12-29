@@ -42,6 +42,7 @@ import {
   type ConnectionStatus,
 } from "@/lib/multiplayer/client";
 import { displayNameSchema } from "@/lib/validation/multiplayer";
+import { colorLabel, openSeatColor } from "@/lib/multiplayer/sides";
 import type { MultiplayerStatus } from "@/models/MultiplayerGame";
 import { getMaterialSummary } from "@/lib/chess/material";
 import { analysisPgnHref } from "@/lib/analysis/links";
@@ -226,8 +227,17 @@ export default function RoomPage() {
     );
   }
 
-  const whiteName = state.players.white.name;
+  const whiteName = state.players.white?.name ?? "Waiting for opponent";
   const blackName = state.players.black?.name ?? "Waiting for opponent";
+  // Which seat the invite still fills: the host may have taken either colour.
+  const openColor =
+    state.status === "waiting"
+      ? openSeatColor(state.players.white !== null, state.players.black !== null)
+      : null;
+  const openSeatLabel = openColor ? colorLabel(openColor) : null;
+  const hostName =
+    state.players.white?.name ?? state.players.black?.name ?? "Your host";
+  const myColorLabel = myColor ? colorLabel(myColor) : null;
   const myTurnNow = state.turn;
 
   const card = (color: "w" | "b") => (
@@ -560,15 +570,17 @@ export default function RoomPage() {
             } as React.CSSProperties
           }
         >
-          {state.status === "waiting" && identity?.spectator ? (
+          {state.status === "waiting" &&
+          identity?.spectator &&
+          openSeatLabel !== null ? (
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-medium">
-                  Take the Black seat
+                  Take the {openSeatLabel} seat
                 </CardTitle>
                 <CardDescription>
-                  {whiteName} is waiting. Your name is kept only in this
-                  browser.
+                  {hostName} is waiting as the opposite colour. Your name is
+                  kept only in this browser.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -585,14 +597,14 @@ export default function RoomPage() {
                     />
                   </div>
                   <Button type="submit" className="w-full">
-                    Join as Black
+                    Join as {openSeatLabel}
                   </Button>
                 </form>
               </CardContent>
             </Card>
           ) : null}
 
-          {state.status === "waiting" && myColor === "w" ? (
+          {state.status === "waiting" && myColor !== null ? (
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-sm font-medium">
@@ -600,7 +612,8 @@ export default function RoomPage() {
                   Waiting for your opponent
                 </CardTitle>
                 <CardDescription>
-                  The clock starts the moment Black joins.
+                  You are playing {myColorLabel}. The clock starts the moment{" "}
+                  {openSeatLabel ?? "your opponent"} joins.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -628,8 +641,8 @@ export default function RoomPage() {
                       </Button>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Send this link to your opponent — it takes the Black seat
-                      without an account.
+                      Send this link to your opponent — it takes the{" "}
+                      {openSeatLabel} seat without an account.
                     </p>
                   </>
                 ) : (

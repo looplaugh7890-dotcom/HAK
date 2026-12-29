@@ -40,6 +40,11 @@ import {
 } from "@/lib/api/multiplayer";
 import { verifySocketTicket } from "@/lib/multiplayer/socketTicket";
 import {
+  colorLabel,
+  openSeatColor,
+  oppositeColor,
+} from "@/lib/multiplayer/sides";
+import {
   CHAT_HISTORY_LIMIT,
   CHAT_RATE_LIMIT_MS,
   type ChatErrorPayload,
@@ -67,6 +72,7 @@ import {
   movePayloadSchema,
   takebackResponseSchema,
 } from "@/lib/validation/multiplayer";
+import { attachLudo } from "./ludo";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -306,21 +312,34 @@ async function identify(
   return { userId, userName, inviteToken };
 }
 
-/** Seat colour for this identity in this document, or null (spectator). */
+/**
+ * Seat colour for this identity in this document, or null (spectator).
+ *
+ * The host may have created the room as White or Black (D23), so identity is
+ * matched against the actual player slots first. `hostId` remains a fallback
+ * for the creator; the invite link seats its holder as the guest (whichever
+ * colour is left once they have joined).
+ */
 function seatColor(
   doc: MultiplayerGameDocument,
   userId: string | null,
   inviteToken: string | null,
 ): MoveColor | null {
   if (userId) {
-    if (userId === doc.hostId || userId === doc.whitePlayer.id) return "w";
+    if (doc.whitePlayer && userId === doc.whitePlayer.id) return "w";
     if (doc.blackPlayer && userId === doc.blackPlayer.id) return "b";
+    if (userId === doc.hostId) {
+      // Defensive fallback: the host always owns exactly one seat.
+      return doc.whitePlayer ? "w" : "b";
+    }
     // Otherwise fall through: a holder of the invite token may still be the
     // guest, e.g. a browser that has an owner cookie and opened the link.
   }
   if (!inviteToken) return null;
-  if (!doc.blackPlayer) return null;
-  return doc.blackPlayer.id === guestIdFromToken(inviteToken) ? "b" : null;
+  const guestId = guestIdFromToken(inviteToken);
+  if (doc.whitePlayer && doc.whitePlayer.id === guestId) return "w";
+  if (doc.blackPlayer && doc.blackPlayer.id === guestId) return "b";
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -637,7 +656,7 @@ function handleChat(
     const handshake = socket.data.handshake as Handshake | undefined;
     const seatedName =
       color === "w"
-        ? live.whiteName
+        ? (live.whiteName ?? "Guest")
         : color === "b"
           ? (live.blackName ?? "Guest")
           : null;
@@ -670,8 +689,12 @@ function handleJoin(
       reject(socket, room, "This game has already started.", "NotWaiting");
       return;
     }
-    if (live.blackName) {
-      reject(socket, room, "The guest seat is already taken.", "SeatTaken");
+    const openColor = openSeatColor(
+      live.whiteName !== null,
+      live.blackName !== null,
+    );
+    if (!openColor) {
+      reject(socket, room, "Both seats are already taken.", "SeatTaken");
       return;
     }
 
@@ -683,7 +706,12 @@ function handleJoin(
       return;
     }
     if (guestId === live.hostId) {
-      reject(socket, room, "You are already seated as White.", "AlreadySeated");
+      reject(
+        socket,
+        room,
+        `You are already seated as ${colorLabel(oppositeColor(openColor))}.`,
+        "AlreadySeated",
+      );
       return;
     }
 
@@ -698,10 +726,12 @@ function handleJoin(
     } else {
       name = (handshake.userName ?? "Guest").slice(0, 32);
     }
-    live.blackName = name;
+    if (openColor === "w") live.whiteName = name;
+    else live.blackName = name;
     live.status = "active";
-    // The clock starts with White the moment the game becomes live;
-    // unlimited games keep activeColor null and never tick.
+    // The clock starts with White the moment the game becomes live — even
+    // when White is the joining guest — so whoever plays White moves first.
+    // Unlimited games keep activeColor null and never tick.
     if (live.clock.activeColor === null && live.clock.startedAt === null) {
       if (live.clock.whiteMs > 0 || live.clock.blackMs > 0) {
         live.clock.activeColor = "w";
@@ -713,7 +743,9 @@ function handleJoin(
       { roomId: live.roomId },
       {
         $set: {
-          blackPlayer: { id: guestId, name },
+          ...(openColor === "w"
+            ? { whitePlayer: { id: guestId, name } }
+            : { blackPlayer: { id: guestId, name } }),
           guestName: name,
           status: live.status,
           clockState: live.clock,
@@ -721,11 +753,11 @@ function handleJoin(
       },
     );
 
-    // Seat this socket as Black right away (it may be the only one).
+    // Seat this socket in the open colour right away (it may be the only one).
     if (!socket.data.color) {
-      socket.data.color = "b";
-      room.seated.b.add(socket.id);
-      live.connected.b = true;
+      socket.data.color = openColor;
+      room.seated[openColor].add(socket.id);
+      live.connected[openColor] = true;
       /*
        * The client's identity came from setup, when this socket was still
        * a spectator — without a fresh `game:you` it would keep rendering
@@ -733,7 +765,7 @@ function handleJoin(
        */
       socket.emit("game:you", {
         roomId: live.roomId,
-        color: "b",
+        color: openColor,
         displayName: name,
         spectator: false,
       });
@@ -780,6 +812,11 @@ async function main(): Promise<void> {
   const io = new Server(httpServer, {
     cors: { origin: ORIGIN, credentials: true },
   });
+
+  // Ludo lives on its own `/ludo` namespace (D22): ephemeral in-memory rooms
+  // with no database or account dependency, sharing this process and CORS
+  // configuration with the chess realtime namespace.
+  attachLudo(io);
 
   io.on("connection", (socket) => {
     const auth = socket.handshake.auth as Record<string, unknown>;
@@ -944,7 +981,8 @@ async function main(): Promise<void> {
       const authorized =
         (handshake.userId !== null &&
           (handshake.userId === asDoc.hostId ||
-            handshake.userId === asDoc.whitePlayer.id ||
+            (asDoc.whitePlayer !== null &&
+              handshake.userId === asDoc.whitePlayer.id) ||
             (asDoc.blackPlayer !== null &&
               handshake.userId === asDoc.blackPlayer.id))) ||
         (handshake.inviteToken !== null &&

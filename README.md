@@ -1,21 +1,26 @@
 # HAK — Horse and King
 
-A chess platform: play, PGN import and library, Stockfish analysis with move
-classification, and private 1v1 multiplayer — dark-first, board-first.
-(Formerly ChessVerse; internal keys such as the `chessverse_owner` cookie and
-`chessverse-settings` storage key are kept stable so existing sessions and
+A multi-game platform: chess (play, PGN import and library, Stockfish
+analysis with move classification, bots, puzzles and private 1v1 multiplayer)
+plus Ludo (2–4 players, bots, local pass-and-play and private live rooms with
+text and voice chat) — dark-first, board-first. (Formerly ChessVerse; internal
+keys such as the `chessverse_owner` cookie, `chessverse-settings` and
+`chessverse_ludo_stats` storage keys are kept stable so existing sessions and
 saved preferences keep working.)
 
-**Status:** Phases 1–5 complete (local play, theming, sound, dashboard, PGN
-import/library, Stockfish analysis with move classification, Auth.js accounts
-and private 1v1 multiplayer over a separate Socket.IO server). Private rooms
-also support Copy PGN for any room member (guests and spectators included),
-takeback requests between seated players, and ephemeral room chat. The
-premium dark-first UI refresh, Stockfish bots on `/play`, and a playable
-mate-puzzle trainer (`/puzzles`) with easy/medium/hard rating bands are also
-in (D20–D21). Phase 6 (polish/deployment) is not built yet; unfinished items
-say so on screen instead of showing fake UI. See
-[`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Status:** Phases 1–5 complete for chess (local play, theming, sound,
+dashboard, PGN import/library, Stockfish analysis with move classification,
+Auth.js accounts and private 1v1 multiplayer over a separate Socket.IO
+server). Private chess rooms also support Copy PGN for any room member
+(guests and spectators included), takeback requests between seated players,
+and ephemeral room chat. The premium dark-first UI refresh, Stockfish bots on
+`/play`, and a playable mate-puzzle trainer (`/puzzles`) with easy/medium/hard
+rating bands are in (D20-D21). The multi-game splash at `/` and full Ludo
+(local table, bots, live rooms, text chat and WebRTC voice) are in (D22);
+chess room side selection (White / Black / random) and the colourful Ludo
+board with dice on the active team's side are in (D23).
+Phase 6 (polish/deployment) is not built yet; unfinished items say so on
+screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -67,21 +72,25 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`); the socket host must use the **same** value |
   | `AUTH_URL` | yes | public site URL, e.g. `https://hak.example.com` |
   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | optional | Google OAuth credentials; redirect URI `https://<your-domain>/api/auth/callback/google` |
-  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server |
+  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess rooms and Ludo rooms) |
+  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
 
-  `NEXT_PUBLIC_SOCKET_URL` is inlined at build time — change it, then
-  redeploy.
+  `NEXT_PUBLIC_SOCKET_URL` and the optional TURN variables are inlined at
+  build time — change them, then redeploy. The Ludo voice relay itself needs
+  no server-side secret; it runs on the same `/ludo` Socket.IO namespace.
 
 - **Multiplayer limitation:** Hostinger Web Apps block **inbound WebSockets**
   and only allow one process/port per site, so `server/socket.ts` (Socket.IO)
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
-  dashboard, settings and replay. For full live multiplayer, host only the
-  Socket.IO server on a Railway Free service (guide below) and point
+  dashboard, settings and replay, plus the local Ludo table. For full live
+  multiplayer (chess rooms and Ludo rooms with chat/voice signalling), host
+  only the Socket.IO server on a Railway Free service (guide below) and point
   `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain auth works through
   short-lived signed socket tickets (D16), so Hostinger cookies never need to
-  reach Railway. Without a reachable socket server the room UI honestly
-  reports that live play is unavailable.
+  reach Railway; Ludo rooms need no account and use the same server. Without
+  a reachable socket server the room UIs honestly report that live play is
+  unavailable.
 
 ## Live multiplayer: Hostinger web + Railway Free socket
 
@@ -178,10 +187,12 @@ unavailable instead of pretending to connect.
 
 ```
 src/
-  app/                 routes: dashboard, play, puzzles, board-studio,
-                       settings, analysis (engine workbench), games + import
-                       (live), signin (Auth.js), multiplayer + multiplayer/join
-                       + multiplayer/[roomId] (lobby, invite gate, live room)
+  app/                 routes: / (game picker splash), dashboard, play, puzzles,
+                       board-studio, settings, analysis (engine workbench),
+                       games + import (live), signin (Auth.js), multiplayer +
+                       multiplayer/join + multiplayer/[roomId], and ludo +
+                       ludo/play + ludo/multiplayer + ludo/room/[code] +
+                       ludo/rules
   components/
     analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
                        ClassificationBadge
@@ -189,8 +200,12 @@ src/
     chess/             ChessboardPanel, MoveList, GameControls, PromotionDialog,
                        PlayerCard, pieces/geometry (original SVG artwork)
     games/             GameReplay, DeleteGameButton
+    home/              GamePicker (splash cards for Chess and Ludo)
     import/            ImportForm (live PGN preview)
-    layout/            AppShell, PhaseNotice
+    layout/            AppShell, ThemeToggle, PhaseNotice
+    ludo/              LudoBoard, Dice, LudoPlayers, LudoTurnCard,
+                       LudoResultCard, ChatPanel, useLudoVoice, VoicePanel,
+                       LudoLocalGame, LudoLobby, LudoRoomClient, LudoOverview
     multiplayer/       LobbyClient, JoinGate, RoomClock, LiveEval
     puzzles/           PuzzleTrainer (board + coaching rail), PuzzleSpotlight
     ui/                shadcn components (premium panel primitives)
@@ -212,14 +227,18 @@ src/
                        PUZZLES data (12 verified mate puzzles)
     multiplayer/       time controls, public game state, protocol types,
                        signed socket tickets and client helpers
+    ludo/              types, board, engine (rules), bot, layout, protocol,
+                       validation, client (socket + storage helpers)
     chess/             game, pgn, openings, themes, piece-sets, material,
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
                        BoardTheme, UserSettings (indexes in schema)
   stores/              game-store (chess state), settings-store (persisted),
                        bot-store (serialisable bot configuration only),
-                       puzzle-store (persisted `chessverse-puzzles` progress)
-server/                socket.ts — standalone Socket.IO room server (D12)
+                       puzzle-store (persisted `chessverse-puzzles` progress),
+                       ludo-store (local `chessverse_ludo_stats` + name)
+server/                socket.ts — standalone Socket.IO room server (D12/D22);
+                       ludo.ts — `/ludo` namespace (rooms, bots, chat, voice relay)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
                        engine-worker-loader.js (wasm MIME fallback wrapper),
                        generate-sounds.mjs, api-smoke.mjs, socket-smoke.mjs
@@ -252,6 +271,15 @@ public/engine/         Stockfish WASM + licence/source pointers (tracked in
   never runs the engine: it validates the submitted evaluations against the
   game's actual positions before storing them (D11). “Brilliant” and “great”
   are deliberately not computed — see [`docs/CLASSIFICATION.md`](docs/CLASSIFICATION.md).
+- Multiplayer side selection (D23): when creating a chess room the host
+  chooses **White**, **Black** or **Random**. The host's resolved colour fills
+  that seat immediately (`random` is drawn server-side from a crypto byte at
+  creation); the invite link always takes the opposite seat, so a host who
+  picks Black makes the first joiner White. The lobby result card, room waiting
+  card and join landing page name the host's colour and the open seat. White
+  always moves first and the clock starts when the guest arrives; the existing
+  White-only list behaviour is preserved as the default when `sidePreference`
+  is omitted.
 - Multiplayer room extras (D17):
   - **Copy PGN** is available to anyone connected to the room — signed in,
     guest or unseated spectator. The server rebuilds a real PGN from the
@@ -398,6 +426,61 @@ change, stop or unmount.
   across dashboard, settings, games, import, multiplayer and board studio.
   All board-fit reserves, rail widths, focus-mode and collapsed-sidebar
   behaviours are preserved unchanged.
+
+## Ludo and the game picker (D22)
+
+- **Splash (`/`):** the app opens on a game picker instead of redirecting to
+  the chess dashboard. Chess opens `/dashboard`; Ludo opens `/ludo`. The Ludo
+  card preview is the real board renderer. A "Return to your last Ludo room"
+  link appears only after this browser has joined a room.
+- **Rules (`/ludo/rules`):** Ludo King-style house rules — roll 6 to leave the
+  yard, move clockwise around the 52-cell ring into your private 5-cell home
+  lane, exact roll to reach home, capture opponents on unsafe cells (all
+  opponents on that cell), safe cells are the four starts and four star
+  squares, stacking allowed and no blocking. A 6, a capture or reaching home
+  earns another roll; entering the home lane alone does not. Three 6s in a row
+  forfeit the turn; a 6 with no legal move rolls again; first to bring all
+  four tokens home wins. Two players use Red + Yellow (diagonal corners), three
+  use Red + Green + Yellow, four use all corners.
+- **Local table (`/ludo/play`):** 2/3/4 seats; Red is always you; every other
+  seat toggles human (pass-and-play) or a bot; one difficulty for all bots
+  (easy, medium, hard). The board marks legal destinations with dashed rings,
+  the active team's die sits on that team's side of the board (top Red/Green,
+  bottom Blue/Yellow) with a "Tap here to roll the dice" prompt, the turn card
+  holds the legal-move chips and action ticker, and a finished game shows
+  standings with Rematch / Change setup. Finished local
+  games are recorded once in `localStorage` under `chessverse_ludo_stats`
+  (total games, human/bot wins, pass-and-play count and per-difficulty
+  wins/losses); the overview page renders those real counts or an honest
+  "no local games yet" state.
+- **Live rooms (`/ludo/multiplayer`, `/ludo/room/[code]`):** no account
+  needed. Create a 2/3/4-player room (the creator takes Red and hosts) or
+  join by 5-character code; open seats fill first while the room is waiting,
+  and full/in-progress rooms admit spectators. The host can add/remove bots in
+  open seats and starts when at least two seats are filled. The server rolls
+  dice and validates moves through the same pure engine; bots and disconnected
+  humans are auto-played server-side. Seats are reclaimed across refresh with
+  a sessionStorage token. Chat keeps the last 50 messages in memory (1–280
+  chars, 500 ms rate limit) and voice is a WebRTC mesh with signaling relayed
+  by the `/ludo` namespace — STUN by default with optional TURN via
+  `NEXT_PUBLIC_TURN_*`. Unsupported browsers and blocked/missing microphones
+  show exact messages.
+- **Board visuals and dice docks (D23):** the Ludo board was rebuilt around a
+  vivid Ludo King-inspired look — a bright blue patterned frame, saturated
+  red/green/yellow/blue yards with white plates and team labels inside each
+  yard, coloured start/home paths, star safe squares and a gold centre badge.
+  The frame has dice bands above (Red, Green) and below (Blue, Yellow) the
+  board: idle seats show a compact name pill, and only the active team shows
+  its die, name, Bot tag and a prompt. When it is this browser's turn the die
+  is the roll button; the die rolls/lands with animations, the active yard
+  glows, legal tokens pulse, and moves play a landing pop (reduced-motion
+  disables all of it). Decorative boards (splash, overview, rules, setup and
+  waiting-room previews) keep the same frame, labels and colours without dice.
+- **Honest gaps:** Ludo rooms/chat are ephemeral in the single socket
+  process (no database, moderation or multi-replica sharing); voice on strict
+  NATs may need TURN; live voice with real microphones still needs a manual
+  two-person check (permission-denied/unsupported paths are verified in the
+  browser). See D22 in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Licensing
 

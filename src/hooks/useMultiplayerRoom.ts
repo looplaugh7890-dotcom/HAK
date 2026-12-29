@@ -98,7 +98,7 @@ const IDLE: RoomSnapshot = {
 function adoptState(state: PublicGameState): void {
   useGame.getState().loadGame(state.sans, {
     meta: {
-      white: state.players.white.name,
+      white: state.players.white?.name ?? "Waiting for an opponent",
       black: state.players.black?.name ?? "Waiting for an opponent",
       result: state.result ?? "*",
     },

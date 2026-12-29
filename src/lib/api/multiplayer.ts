@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Chess } from "chess.js";
 import { MultiplayerGame } from "@/models/MultiplayerGame";
 import type { MultiplayerGameDocument } from "@/models/MultiplayerGame";
+import { resolveHostColor } from "@/lib/multiplayer/sides";
+import type { MoveColor } from "@/lib/multiplayer/gameState";
 import { initialClock } from "@/lib/multiplayer/timeControls";
 import type { CreateGameInput } from "@/lib/validation/multiplayer";
 
@@ -25,7 +27,7 @@ export interface MultiplayerSummary {
   status: MultiplayerGameDocument["status"];
   result?: MultiplayerGameDocument["result"];
   timeControl: string;
-  whiteName: string;
+  whiteName: string | null;
   blackName: string | null;
   moveSequence: number;
   createdAt: string;
@@ -62,25 +64,31 @@ export function mintRoomCredentials(): {
 }
 
 /**
- * Create a waiting game. The host is always White; the guest slot stays
- * empty until `game:join` over the socket. The clock starts ticking only
- * when the game becomes `active` (guest joined), so a waiting game never
- * burns the host's time.
+ * Create a waiting game (D12, D23). The host picks White, Black or Random at
+ * creation; the resolved colour fills that seat immediately and the opposite
+ * seat stays empty until `game:join` over the socket. `random` is decided
+ * server-side from a fresh crypto byte so the client cannot predict or force
+ * a side. The clock starts ticking only when the game becomes `active` (the
+ * guest joined), so a waiting game never burns the host's time.
  */
 export async function createMultiplayerGame(
   hostId: string,
   hostName: string,
   input: CreateGameInput,
-): Promise<{ roomId: string; inviteToken: string }> {
+): Promise<{ roomId: string; inviteToken: string; hostColor: MoveColor }> {
   const { roomId, inviteToken } = mintRoomCredentials();
   const chess = new Chess(); // standard start position — server-generated
+  const randomBit = randomBytes(1)[0] & 1;
+  const hostColor = resolveHostColor(input.sidePreference, randomBit);
+  const host = { id: hostId, name: hostName };
 
   await MultiplayerGame.create({
     roomId,
     invitationTokenHash: hashInviteToken(inviteToken),
     hostId,
-    whitePlayer: { id: hostId, name: hostName },
-    blackPlayer: null,
+    whitePlayer: hostColor === "w" ? host : null,
+    blackPlayer: hostColor === "b" ? host : null,
+    sidePreference: input.sidePreference,
     currentFen: chess.fen(),
     pgn: "",
     moves: [],
@@ -92,7 +100,7 @@ export async function createMultiplayerGame(
     liveEvaluationConsent: {},
   });
 
-  return { roomId, inviteToken };
+  return { roomId, inviteToken, hostColor };
 }
 
 function toSummary(doc: MultiplayerGameDocument): MultiplayerSummary {
@@ -101,7 +109,7 @@ function toSummary(doc: MultiplayerGameDocument): MultiplayerSummary {
     status: doc.status,
     result: doc.result,
     timeControl: doc.timeControl,
-    whiteName: doc.whitePlayer.name,
+    whiteName: doc.whitePlayer?.name ?? null,
     blackName: doc.blackPlayer?.name ?? null,
     moveSequence: doc.moveSequence,
     createdAt: new Date(doc.createdAt).toISOString(),
@@ -137,7 +145,7 @@ export function canViewGame(
 ): boolean {
   if (viewerId) {
     if (viewerId === doc.hostId) return true;
-    if (viewerId === doc.whitePlayer.id) return true;
+    if (doc.whitePlayer && viewerId === doc.whitePlayer.id) return true;
     if (doc.blackPlayer && viewerId === doc.blackPlayer.id) return true;
   }
   if (inviteToken && inviteToken.length === 64) {

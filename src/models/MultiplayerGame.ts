@@ -1,4 +1,8 @@
 import { Schema, model, models, type Model } from "mongoose";
+import {
+  SIDE_PREFERENCES,
+  type SidePreference,
+} from "@/lib/multiplayer/sides";
 
 export type MultiplayerStatus =
   | "waiting"
@@ -21,8 +25,11 @@ export interface MultiplayerGameDocument {
   invitationTokenHash: string;
   hostId: string;
   guestName?: string;
-  whitePlayer: { id: string; name: string };
+  /** The host may create the room as either colour, so either seat starts empty. */
+  whitePlayer: { id: string; name: string } | null;
   blackPlayer: { id: string; name: string } | null;
+  /** What the host asked for at creation ("random" is already resolved in the seats). */
+  sidePreference?: SidePreference;
   initialFen?: string;
   currentFen: string;
   pgn: string;
@@ -60,8 +67,13 @@ const MultiplayerGameSchema = new Schema<MultiplayerGameDocument>(
     invitationTokenHash: { type: String, required: true, unique: true, index: true },
     hostId: { type: String, required: true, index: true },
     guestName: { type: String },
-    whitePlayer: { type: PlayerSchema, required: true },
+    whitePlayer: { type: PlayerSchema, default: null },
     blackPlayer: { type: PlayerSchema, default: null },
+    sidePreference: {
+      type: String,
+      enum: [...SIDE_PREFERENCES],
+      default: "white",
+    },
     initialFen: { type: String },
     currentFen: { type: String, required: true },
     pgn: { type: String, default: "" },

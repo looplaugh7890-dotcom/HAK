@@ -64,7 +64,7 @@ export default async function MultiplayerPage() {
             Private matches
           </Badge>
         }
-        description="Private one-versus-one games over the realtime server: the host is White, moves and clocks are validated on the server, and the guest joins through a link without an account."
+        description="Private one-versus-one games over the realtime server: choose White, Black or random sides, moves and clocks are validated on the server, and the guest joins through a link without an account."
       />
       <div className="mt-6">
         <LobbyClient initialGames={games} signedIn={signedIn} />

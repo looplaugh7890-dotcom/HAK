@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHAT_MAX_LENGTH } from "@/lib/multiplayer/protocol";
+import { SIDE_PREFERENCES } from "@/lib/multiplayer/sides";
 import { TIME_CONTROLS } from "@/lib/multiplayer/timeControls";
 
 /**
@@ -28,6 +29,11 @@ export const displayNameSchema = z
 export const createGameSchema = z.object({
   timeControl: z.enum(TIME_CONTROLS),
   liveEvaluationEnabled: z.boolean(),
+  /**
+   * Which side the host takes. Omitted by older clients → White, the original
+   * behaviour. `random` is resolved to a concrete colour at creation.
+   */
+  sidePreference: z.enum(SIDE_PREFERENCES).default("white"),
 });
 
 export type CreateGameInput = z.infer<typeof createGameSchema>;

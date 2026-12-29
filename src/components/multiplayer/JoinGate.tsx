@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { displayNameSchema } from "@/lib/validation/multiplayer";
 import { roomNameKey, roomTokenKey } from "@/lib/multiplayer/client";
+import { colorLabel } from "@/lib/multiplayer/sides";
 import type { MultiplayerStatus } from "@/models/MultiplayerGame";
 
 export interface JoinGateProps {
@@ -22,6 +23,10 @@ export interface JoinGateProps {
   /** Raw invite token from the link — stored locally, then the room reconnects with it. */
   token: string;
   hostName: string;
+  /** Side the host picked when creating the room (D23). */
+  hostColor: "w" | "b";
+  /** Side this invite link seats the guest on. */
+  yourColor: "w" | "b";
   timeControl: string;
   status: MultiplayerStatus;
 }
@@ -34,7 +39,15 @@ export interface JoinGateProps {
  * in `sessionStorage` so the room page can take the seat over the socket
  * (`game:join` — joining never happens over REST).
  */
-export function JoinGate({ roomId, token, hostName, timeControl, status }: JoinGateProps) {
+export function JoinGate({
+  roomId,
+  token,
+  hostName,
+  hostColor,
+  yourColor,
+  timeControl,
+  status,
+}: JoinGateProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -67,15 +80,17 @@ export function JoinGate({ roomId, token, hostName, timeControl, status }: JoinG
           {started ? "Game in progress" : "You have been invited"}
         </CardTitle>
         <CardDescription>
-          {hostName} created a {timeControl === "unlimited" ? "casual" : timeControl} game.
+          {hostName} created a {timeControl === "unlimited" ? "casual" : timeControl}{" "}
+          game as {colorLabel(hostColor)} — you will play {colorLabel(yourColor)}.
         </CardDescription>
       </CardHeader>
       <CardContent>
         {started ? (
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              This game has already started. If you hold the Black seat you can
-              rejoin and catch up on the moves; otherwise you can watch.
+              This game has already started. If you hold the{" "}
+              {colorLabel(yourColor)} seat you can rejoin and catch up on the
+              moves; otherwise you can watch.
             </p>
             <Button className="w-full" onClick={() => router.push(`/multiplayer/${roomId}`)}>
               Open the room
@@ -106,7 +121,7 @@ export function JoinGate({ roomId, token, hostName, timeControl, status }: JoinG
               name is only stored for this room in this browser.
             </p>
             <Button type="submit" className="w-full">
-              Take the Black seat
+              Take the {colorLabel(yourColor)} seat
               <ArrowRight className="ml-2 size-4" aria-hidden="true" />
             </Button>
           </form>
