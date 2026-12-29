@@ -80,6 +80,7 @@ import {
   type LudoState,
 } from "@/lib/ludo/types";
 import { useLudoName } from "@/stores/ludo-store";
+import { useLudoSounds } from "@/hooks/useLudoSounds";
 import { cn } from "@/lib/utils";
 
 /**
@@ -132,6 +133,13 @@ export function LudoRoomClient({ code }: { code: string }) {
 
   const socketRef = useRef<Socket | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sound cues follow the authoritative room state (own, opponent and bot turns).
+  useLudoSounds(
+    room?.status === "playing" || room?.status === "finished"
+      ? (room.state ?? null)
+      : null,
+  );
 
   // Socket lifecycle: created per (code, name, retry attempt).
   useEffect(() => {

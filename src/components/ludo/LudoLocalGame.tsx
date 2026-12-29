@@ -52,6 +52,7 @@ import {
   type LudoSeatCount,
   type LudoState,
 } from "@/lib/ludo/types";
+import { useLudoSounds } from "@/hooks/useLudoSounds";
 import { useLudoStats, recordLocalGame, type LudoStats } from "@/stores/ludo-store";
 import { cn } from "@/lib/utils";
 
@@ -126,6 +127,7 @@ export function LudoLocalGame() {
   const recordedRef = useRef(false);
   const logSeqRef = useRef(0);
   const stats = useLudoStats();
+  useLudoSounds(state);
 
   const commit = useCallback(
     (next: LudoState) => {

@@ -1,12 +1,20 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Crown, Trophy } from "lucide-react";
 import { LudoAvatar } from "@/components/ludo/LudoPlayers";
 import { LUDO_COLOR_LABELS } from "@/lib/ludo/board";
 import { playerFor, rankPlayers, tokensHome } from "@/lib/ludo/engine";
-import type { LudoState } from "@/lib/ludo/types";
+import { LUDO_COLORS, type LudoState } from "@/lib/ludo/types";
 import { cn } from "@/lib/utils";
+
+const CONFETTI = Array.from({ length: 16 }, (_, index) => ({
+  left: 4 + index * 6,
+  delay: (index % 6) * 0.11,
+  drift: (index % 2 === 0 ? 1 : -1) * (12 + (index % 4) * 7),
+  spin: (index % 2 === 0 ? 1 : -1) * (180 + (index % 5) * 90),
+  color: LUDO_COLORS[index % LUDO_COLORS.length],
+}));
 
 /**
  * Finished-game summary (D22): winner banner, final standings computed by the
@@ -42,7 +50,7 @@ export function LudoResultCard({
       aria-live="polite"
       aria-label="Game result"
     >
-      <div className="relative flex flex-wrap items-center gap-3 border-b border-border px-4 py-4 sm:px-5">
+      <div className="relative flex flex-wrap items-center gap-3 overflow-hidden border-b border-border px-4 py-4 sm:px-5">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-70"
@@ -51,7 +59,26 @@ export function LudoResultCard({
               "radial-gradient(34rem 11rem at 0% 0%, color-mix(in srgb, var(--ludo-fill, var(--primary)) 18%, transparent), transparent 72%)",
           }}
         />
-        <span className="relative grid size-11 shrink-0 place-items-center rounded-2xl border border-primary/30 bg-primary/10 text-primary">
+        {winner ? (
+          <span className="ludo-confetti" aria-hidden="true">
+            {CONFETTI.map((piece, index) => (
+              <span
+                key={index}
+                className="ludo-confetti-piece"
+                data-ludo-color={piece.color}
+                style={
+                  {
+                    left: `${piece.left}%`,
+                    "--confetti-delay": `${piece.delay}s`,
+                    "--confetti-drift": `${piece.drift}px`,
+                    "--confetti-spin": `${piece.spin}deg`,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </span>
+        ) : null}
+        <span className="ludo-result-trophy relative grid size-11 shrink-0 place-items-center rounded-2xl border border-primary/30 bg-primary/10 text-primary">
           <Trophy className="size-5" aria-hidden="true" />
         </span>
         <div className="relative min-w-0 flex-1">

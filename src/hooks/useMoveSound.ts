@@ -13,7 +13,8 @@ export type SoundKind =
   | "win"
   | "lose"
   | "draw"
-  | "tick";
+  | "tick"
+  | "dice";
 
 const SOURCES: Record<SoundKind, string> = {
   move: "/sounds/move.wav",
@@ -26,6 +27,7 @@ const SOURCES: Record<SoundKind, string> = {
   lose: "/sounds/lose.wav",
   draw: "/sounds/draw.wav",
   tick: "/sounds/tick.wav",
+  dice: "/sounds/dice.wav",
 };
 
 /**

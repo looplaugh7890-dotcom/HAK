@@ -1,8 +1,8 @@
 # Sound effects
 
-Short, dry, non-fatiguing UI sounds for the chess board. All files are
-**16-bit PCM, mono, 44100 Hz WAV** (standard `RIFF`/`WAVE`, `fmt ` + `data`
-chunks), normalized to a peak of 0.85 so nothing clips.
+Short, dry, non-fatiguing UI sounds for the chess board and Ludo table. All
+files are **16-bit PCM, mono, 44100 Hz WAV** (standard `RIFF`/`WAVE`, `fmt ` +
+`data` chunks), normalized to a peak of 0.85 so nothing clips.
 
 | File | What it is | Length | Size |
 | --- | --- | --- | --- |
@@ -16,6 +16,7 @@ chunks), normalized to a peak of 0.85 so nothing clips.
 | `lose.wav` | Descending 3-note arpeggio (E5 → C5 → A4), darker and quieter | 375 ms | 32.3 KB |
 | `draw.wav` | Two neutral even tones (A4, 160 ms apart) | 345 ms | 29.8 KB |
 | `tick.wav` | Very quiet, short high clock click (~4 kHz) | 25 ms | 2.2 KB |
+| `dice.wav` | Dice rattle: 9 hard plastic clicks decaying over ~430 ms (Ludo roll) | 430 ms | 38 KB |
 
 `tick.wav` is deliberately normalized to a much lower peak (0.22) than the
 other sounds so it stays a background clock tick rather than a foreground
@@ -40,11 +41,12 @@ node scripts/generate-sounds.mjs
 
 The script uses only Node built-ins (no npm dependencies) and is fully
 deterministic — the white-noise generator is seeded, so re-running it
-reproduces byte-identical files. It writes the ten `.wav` files into this
+reproduces byte-identical files. It writes the eleven `.wav` files into this
 directory (creating it if needed) and then validates them, failing with a
 non-zero exit code if any sound turns out silent, oversized (> 40 KB),
 clipping, header-mismatched, or lacking the character it is supposed to have
-(hit counts, pitch relationships, ascending/descending arpeggios).
+(hit counts, pitch relationships, ascending/descending arpeggios, dice
+rattle clicks).
 
 To change a sound, edit its `make*()` function in the script — for example
 `noiseFc` (filter cutoff), `fStart`/`fEnd` (thump pitch sweep), `tau`

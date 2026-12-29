@@ -428,6 +428,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    isolation: isolate;
     border-radius: 1.9rem;
     padding: clamp(0.5rem, 1.5vw, 0.95rem);
     background:
@@ -465,6 +466,25 @@
       0 16px 36px -24px rgb(0 0 0 / 0.7);
     animation: ludo-frame-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+  /* Slow ambient sheen that sweeps across the blue frame. */
+  .ludo-board-frame::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgb(255 255 255 / 0.17) 50%,
+      transparent 62%
+    );
+    background-size: 260% 100%;
+    background-position: 140% 0;
+    opacity: 0;
+    pointer-events: none;
+    animation: ludo-frame-sheen 5.5s ease-in-out 700ms infinite;
+  }
 
   .light .ludo-board-frame {
     box-shadow:
@@ -477,6 +497,8 @@
 
   /* Dice bands: Top = Red/Green, Bottom = Blue/Yellow, each dock on its own side. */
   .ludo-dice-band {
+    position: relative;
+    z-index: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.4rem;
@@ -532,9 +554,12 @@
   }
   .ludo-dice-dock.is-active {
     border-radius: 1rem;
+    animation: ludo-dock-pop 380ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
   }
   .ludo-dice-dock.is-can-roll {
-    animation: ludo-dock-glow 1.7s ease-in-out infinite;
+    animation:
+      ludo-dock-pop 380ms cubic-bezier(0.22, 1.35, 0.36, 1) both,
+      ludo-dock-glow 1.7s ease-in-out 380ms infinite;
   }
   .ludo-dice-dock .ludo-dice-in-dock {
     width: clamp(2.05rem, 5vw, 2.55rem);
@@ -614,6 +639,7 @@
 
   .ludo-board {
     position: relative;
+    z-index: 1;
     width: 100%;
     aspect-ratio: 1 / 1;
     container-type: inline-size;
@@ -674,6 +700,7 @@
       inset 0 0 0 2px rgb(255 255 255 / 0.7),
       inset 0 0 0 5px color-mix(in srgb, var(--ludo-deep) 30%, transparent),
       inset 0 -8px 18px -12px rgb(0 0 0 / 0.4);
+    animation: ludo-yard-breathe 2.4s ease-in-out infinite;
   }
   .ludo-yard-plate {
     position: absolute;
@@ -814,6 +841,7 @@
     text-shadow:
       0 1px 0 rgb(255 255 255 / 0.7),
       0 0.2cqw 0.3cqw rgb(120 70 0 / 0.25);
+    animation: ludo-star-twinkle 2.8s ease-in-out infinite;
   }
 
   /* Centre: four home triangles meeting at the gold crown badge. */
@@ -853,6 +881,26 @@
   .ludo-centre-crown {
     width: 3.4cqw;
     height: 3.4cqw;
+  }
+
+  /* Move celebration overlay: capture shockwave or home burst (under tokens). */
+  .ludo-fx {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .ludo-fx.is-capture {
+    animation: ludo-fx-capture 560ms ease-out both;
+  }
+  .ludo-fx.is-home {
+    background: radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--ludo-yellow) 55%, transparent),
+      transparent 62%
+    );
+    animation: ludo-fx-home 720ms ease-out both;
   }
 
   /* Destination hints for legal moves (under the tokens). */
@@ -934,48 +982,70 @@
     outline-offset: 3px;
   }
 
-  /* Die: ivory cube with ink pips. */
+  /* Die: glossy dark amber cube with deep near-black pips (D23 polish). */
   .ludo-die {
+    position: relative;
     display: inline-grid;
     grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(3, 1fr);
     flex-shrink: 0;
-    gap: 9%;
+    gap: 7%;
     width: 3.35rem;
     height: 3.35rem;
-    padding: 16%;
+    padding: 13%;
     border: 0;
     border-radius: 26%;
     background: radial-gradient(
-      120% 120% at 28% 16%,
-      #ffffff 0%,
-      #f5f1e6 52%,
-      #d9d2be 100%
+      125% 125% at 30% 14%,
+      #ffdf8c 0%,
+      #eda423 28%,
+      #bd6d07 60%,
+      #713700 100%
     );
     box-shadow:
-      0 0 0 1px rgb(20 32 26 / 0.3),
-      0 2px 0 0 rgb(20 32 26 / 0.22),
-      0 12px 22px -12px rgb(0 0 0 / 0.65),
-      inset 0 1px 0 #ffffff;
+      0 0 0 1.5px #2a1700,
+      0 0 0 3px rgb(255 226 148 / 0.34),
+      0 3px 0 0 rgb(38 20 0 / 0.62),
+      0 14px 24px -10px rgb(0 0 0 / 0.72),
+      inset 0 1.5px 0 rgb(255 255 255 / 0.72),
+      inset 0 -4px 7px rgb(86 42 0 / 0.5);
     transition:
       transform 160ms ease,
       box-shadow 160ms ease;
+  }
+  /* Glossy highlight arc across the top of the cube (behind the pips). */
+  .ludo-die::after {
+    content: "";
+    position: absolute;
+    inset: 8% 8% 54% 8%;
+    z-index: 0;
+    border-radius: 40% 40% 55% 55% / 55% 55% 45% 45%;
+    background: linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.42),
+      rgb(255 255 255 / 0)
+    );
+    pointer-events: none;
   }
   .ludo-die-lg {
     width: 4rem;
     height: 4rem;
   }
   .ludo-die-pip {
+    position: relative;
+    z-index: 1;
     width: 100%;
     height: 100%;
     border-radius: 999px;
     background: radial-gradient(
-      circle at 34% 28%,
-      #48554d 0%,
-      #17201a 62%,
-      #070b09 100%
+      circle at 36% 30%,
+      #4a3a20 0%,
+      #1b1204 38%,
+      #030200 100%
     );
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.28);
+    box-shadow:
+      inset 0 2px 2px rgb(0 0 0 / 0.7),
+      0 1px 0 rgb(255 236 180 / 0.32);
   }
   .ludo-die-pip.is-off {
     visibility: hidden;
@@ -984,16 +1054,18 @@
     cursor: pointer;
   }
   .ludo-die-interactive:hover:not(:disabled) {
-    transform: translateY(-2px) rotate(-3deg);
+    transform: translateY(-2px) rotate(-4deg) scale(1.04);
     box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--ludo-fill, var(--primary)) 70%, transparent),
-      0 3px 0 0 rgb(20 32 26 / 0.22),
-      0 16px 26px -12px rgb(0 0 0 / 0.6),
-      0 0 0 4px color-mix(in srgb, var(--ludo-fill, var(--primary)) 26%, transparent),
-      inset 0 1px 0 #ffffff;
+      0 0 0 1.5px #2a1700,
+      0 0 0 3px rgb(255 226 148 / 0.38),
+      0 0 0 6px color-mix(in srgb, var(--ludo-fill, var(--primary)) 32%, transparent),
+      0 4px 0 0 rgb(38 20 0 / 0.62),
+      0 17px 28px -10px rgb(0 0 0 / 0.68),
+      inset 0 1.5px 0 rgb(255 255 255 / 0.78),
+      inset 0 -4px 7px rgb(86 42 0 / 0.5);
   }
   .ludo-die-interactive:active:not(:disabled) {
-    transform: translateY(1px) scale(0.98);
+    transform: translateY(1px) scale(0.95);
   }
   .ludo-die-interactive:focus-visible {
     outline: 2px solid var(--ring);
@@ -1003,10 +1075,19 @@
     cursor: default;
   }
   .ludo-die.is-rolling {
-    animation: ludo-die-roll 460ms cubic-bezier(0.3, 1.35, 0.5, 1) both;
+    animation: ludo-die-roll 640ms cubic-bezier(0.24, 1.16, 0.36, 1) both;
   }
   .ludo-die.is-rolling .ludo-die-pip {
-    animation: ludo-pip-pop 460ms ease both;
+    animation: ludo-pip-pop 180ms ease both;
+  }
+  /* Roll-ready die: gentle invite wiggle until the player taps it. */
+  .ludo-dice-dock.is-can-roll .ludo-die {
+    animation: ludo-die-idle 1.7s ease-in-out infinite;
+  }
+  .ludo-dice-dock.is-can-roll .ludo-die.is-rolling {
+    animation:
+      ludo-die-roll 640ms cubic-bezier(0.24, 1.16, 0.36, 1) both,
+      ludo-die-idle 1.7s ease-in-out 640ms infinite;
   }
 
   /* Seat cards and avatars (local players, waiting room, voice and chat). */
@@ -1074,6 +1155,34 @@
       0 0 0 1px color-mix(in srgb, var(--ludo-deep) 70%, transparent),
       0 0 8px color-mix(in srgb, var(--ludo-fill) 55%, transparent);
   }
+  /* Result card celebration (winner trophy pop + falling colour confetti). */
+  .ludo-result-trophy {
+    animation: ludo-trophy-pop 640ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  }
+  .ludo-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .ludo-confetti-piece {
+    position: absolute;
+    top: -0.9rem;
+    width: 0.34rem;
+    height: 0.62rem;
+    border-radius: 0.14rem;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--ludo-fill) 72%, white),
+      var(--ludo-fill)
+    );
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.14);
+    opacity: 0;
+    animation: ludo-confetti-fall 1400ms cubic-bezier(0.25, 0.6, 0.45, 1)
+      var(--confetti-delay, 0ms) 2 both;
+  }
 
   @keyframes ludo-frame-in {
     0% {
@@ -1083,6 +1192,119 @@
     100% {
       opacity: 1;
       transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes ludo-frame-sheen {
+    0% {
+      background-position: 140% 0;
+      opacity: 0;
+    }
+    10% {
+      opacity: 0.9;
+    }
+    45% {
+      background-position: -40% 0;
+      opacity: 0;
+    }
+    100% {
+      background-position: -40% 0;
+      opacity: 0;
+    }
+  }
+  @keyframes ludo-dock-pop {
+    0% {
+      transform: scale(0.88) translateY(-4px);
+    }
+    60% {
+      transform: scale(1.045) translateY(0);
+    }
+    100% {
+      transform: scale(1) translateY(0);
+    }
+  }
+  @keyframes ludo-yard-breathe {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.016);
+    }
+  }
+  @keyframes ludo-star-twinkle {
+    0%,
+    100% {
+      opacity: 0.95;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.58;
+      transform: scale(0.84);
+    }
+  }
+  @keyframes ludo-fx-capture {
+    0% {
+      opacity: 0;
+      transform: scale(1.06);
+      box-shadow:
+        inset 0 0 0 1.2cqw rgb(255 255 255 / 0.72),
+        inset 0 0 0 0 transparent;
+    }
+    30% {
+      opacity: 1;
+      transform: scale(1);
+      box-shadow:
+        inset 0 0 0 0.9cqw color-mix(in srgb, var(--ludo-fill) 70%, white),
+        inset 0 0 9cqw color-mix(in srgb, var(--ludo-fill) 38%, transparent);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(0.98);
+      box-shadow:
+        inset 0 0 0 0.2cqw transparent,
+        inset 0 0 0 transparent;
+    }
+  }
+  @keyframes ludo-fx-home {
+    0% {
+      opacity: 0;
+      transform: scale(0.72);
+    }
+    38% {
+      opacity: 0.95;
+      transform: scale(1.04);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.14);
+    }
+  }
+  @keyframes ludo-trophy-pop {
+    0% {
+      transform: scale(0.55) rotate(-14deg);
+    }
+    55% {
+      transform: scale(1.16) rotate(5deg);
+    }
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+  }
+  @keyframes ludo-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, -0.9rem, 0) rotate(0deg);
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--confetti-drift, 0px), 5.2rem, 0)
+        rotate(var(--confetti-spin, 180deg));
     }
   }
   @keyframes ludo-token-land {
@@ -1169,22 +1391,46 @@
   }
   @keyframes ludo-die-roll {
     0% {
-      transform: translateY(-6px) rotate(-22deg) scale(0.9);
+      transform: translateY(-3px) rotate(0deg) scale(0.84);
     }
-    45% {
-      transform: translateY(2px) rotate(14deg) scale(1.06);
+    16% {
+      transform: translateY(-13px) rotate(-42deg) scale(1.16);
     }
-    75% {
-      transform: translateY(-1px) rotate(-5deg) scale(0.99);
+    34% {
+      transform: translateY(4px) rotate(30deg) scale(1.05);
+    }
+    52% {
+      transform: translateY(-9px) rotate(-26deg) scale(1.12);
+    }
+    70% {
+      transform: translateY(2px) rotate(16deg) scale(1.03);
+    }
+    85% {
+      transform: translateY(-2px) rotate(-6deg) scale(0.99);
     }
     100% {
       transform: translateY(0) rotate(0deg) scale(1);
     }
   }
+  @keyframes ludo-die-idle {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg) scale(1);
+    }
+    25% {
+      transform: translateY(-2px) rotate(-6deg) scale(1.03);
+    }
+    55% {
+      transform: translateY(0) rotate(4deg) scale(1);
+    }
+    78% {
+      transform: translateY(-1px) rotate(-2deg) scale(1.02);
+    }
+  }
   @keyframes ludo-pip-pop {
     0% {
-      opacity: 0.25;
-      transform: scale(0.6);
+      opacity: 0.15;
+      transform: scale(0.45);
     }
     100% {
       opacity: 1;
@@ -1218,16 +1464,23 @@
     }
 
     .ludo-board-frame,
+    .ludo-board-frame::before,
     .ludo-token,
     .ludo-token.is-legal,
     .ludo-token.is-moved,
     .ludo-move-hint,
     .ludo-yard-halo.is-turn,
+    .ludo-yard.is-turn,
+    .ludo-cell-star .ludo-cell-glyph,
+    .ludo-fx,
     .ludo-die,
     .ludo-die.is-rolling,
     .ludo-die.is-rolling .ludo-die-pip,
+    .ludo-dice-dock.is-active,
     .ludo-dice-dock.is-can-roll,
-    .ludo-dice-prompt.is-cta {
+    .ludo-dice-prompt.is-cta,
+    .ludo-result-trophy,
+    .ludo-confetti-piece {
       animation: none !important;
       transition: none !important;
     }

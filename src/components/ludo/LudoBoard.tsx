@@ -183,6 +183,12 @@ export function LudoBoard({
   }, [decorative, onMove, moves, state]);
 
   const lastMove = state.lastAction?.kind === "move" ? state.lastAction : null;
+  // Keyed one-shot celebration overlay: capture shockwave or home glow.
+  let fxKind: "capture" | "home" | null = null;
+  if (!decorative && lastMove) {
+    if ((lastMove.capturedCount ?? 0) > 0) fxKind = "capture";
+    else if (lastMove.reachedHome) fxKind = "home";
+  }
   const finished = state.winner !== null || state.phase === "finished";
   const activeColor = finished ? null : state.turn;
   const showDice = !decorative && dice !== undefined;
@@ -396,6 +402,16 @@ export function LudoBoard({
             <Crown className="ludo-centre-crown" strokeWidth={2.2} />
           </span>
         </div>
+
+        {/* Move celebration overlay (under the tokens, over the cells). */}
+        {fxKind ? (
+          <span
+            key={`ludo-fx-${state.moves}-${fxKind}`}
+            className={cn("ludo-fx", fxKind === "capture" ? "is-capture" : "is-home")}
+            data-ludo-color={lastMove?.color}
+            aria-hidden="true"
+          />
+        ) : null}
 
         {/* Destination hints (under the tokens). */}
         {hints.map((hint) => (

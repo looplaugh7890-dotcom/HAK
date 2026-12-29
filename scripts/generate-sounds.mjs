@@ -487,6 +487,45 @@ function makeTick() {
   return buf;
 }
 
+/**
+ * Dice rattle (Ludo): a short cascade of hard plastic clicks, each a
+ * bright noise burst with a tiny high thump, settling at the end. ~430 ms.
+ */
+function makeDice() {
+  const buf = new Float32Array(Math.round(sec(430) * SAMPLE_RATE));
+  const taps = [
+    { at: 0, gain: 1.0, fc: 2900, f: 640, seed: 71 },
+    { at: 56, gain: 0.8, fc: 3400, f: 720, seed: 72 },
+    { at: 110, gain: 0.95, fc: 2700, f: 600, seed: 73 },
+    { at: 158, gain: 0.68, fc: 3700, f: 780, seed: 74 },
+    { at: 208, gain: 0.86, fc: 3000, f: 660, seed: 75 },
+    { at: 258, gain: 0.6, fc: 3500, f: 740, seed: 76 },
+    { at: 310, gain: 0.7, fc: 2800, f: 620, seed: 77 },
+    { at: 356, gain: 0.45, fc: 3900, f: 800, seed: 78 },
+    { at: 394, gain: 0.3, fc: 4200, f: 860, seed: 79 },
+  ];
+  for (const tap of taps) {
+    addKnock(buf, {
+      start: sec(tap.at),
+      dur: sec(38),
+      noiseAmp: 1.0 * tap.gain,
+      noiseFc: tap.fc,
+      noiseQ: 4.2,
+      noiseMode: 'bp',
+      noiseTau: 0.0085,
+      hp: 900,
+      seed: tap.seed,
+      thumpAmp: 0.55 * tap.gain,
+      fStart: tap.f,
+      fEnd: tap.f * 0.72,
+      thumpTau: 0.009,
+      attack: 0.0005,
+      release: 0.009,
+    });
+  }
+  return buf;
+}
+
 /* ------------------------------------------------------------------ *
  * WAV encoding (manual RIFF/WAVE header, 16-bit PCM mono)
  * ------------------------------------------------------------------ */
@@ -633,6 +672,7 @@ const SOUNDS = [
   { name: 'lose', make: makeLose },
   { name: 'draw', make: makeDraw },
   { name: 'tick', make: makeTick, peak: 0.22 }, // clock tick is deliberately quiet
+  { name: 'dice', make: makeDice }, // Ludo dice rattle
 ];
 
 mkdirSync(OUT_DIR, { recursive: true });
@@ -705,6 +745,10 @@ function verify(name, a) {
       return a.hz >= 3000 && a.rms < 0.09 && a.hits.length >= 1
         ? ''
         : bad(`quiet high click expected, got ${a.hz} Hz rms=${a.rms} hits=[${a.hits}]`);
+    case 'dice':
+      return a.hits.length >= 5 && a.ms >= 350 && a.ms <= 450
+        ? ''
+        : bad(`multi-click dice rattle expected (>=5 hits in 350-450 ms), got hits=[${a.hits}] ${a.ms} ms`);
     default:
       return '';
   }

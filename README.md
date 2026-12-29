@@ -18,7 +18,9 @@ and ephemeral room chat. The premium dark-first UI refresh, Stockfish bots on
 rating bands are in (D20-D21). The multi-game splash at `/` and full Ludo
 (local table, bots, live rooms, text chat and WebRTC voice) are in (D22);
 chess room side selection (White / Black / random) and the colourful Ludo
-board with dice on the active team's side are in (D23).
+board with dice on the active team's side are in (D23); the darker animated
+Ludo die, board sound cues (dice, move, capture, home, win) and capture/home/win
+effects are in (D24).
 Phase 6 (polish/deployment) is not built yet; unfinished items say so on
 screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -476,6 +478,20 @@ change, stop or unmount.
   glows, legal tokens pulse, and moves play a landing pop (reduced-motion
   disables all of it). Decorative boards (splash, overview, rules, setup and
   waiting-room previews) keep the same frame, labels and colours without dice.
+- **Die, sound and liveliness (D24):** the Ludo die is a glossy dark amber
+  cube with deep near-black pips. While it can be rolled it gives a gentle
+  idle wiggle; rolling tumbles it for 640 ms while the pips flicker through
+  random faces before settling on the real value. A generated
+  `public/sounds/dice.wav` (nine plastic clicks, ~430 ms) joins the set
+  (`node scripts/generate-sounds.mjs` now writes eleven WAVs), and Ludo plays
+  sounds derived from game-state transitions: dice rattle on every roll, a
+  knock on a move, a heavier hit on a capture, a chime on reaching home and a
+  win flourish — covering your own, bot and opponent turns in both the local
+  table and live rooms, respecting the shared "Move sounds" setting and
+  staying silent on first load or rematch. Captures flash a shockwave and a
+  token reaching home a golden burst on the board, winners get a trophy pop
+  with falling colour confetti, and the frame, active yard and safe stars
+  carry subtle ambient motion (all disabled under `prefers-reduced-motion`).
 - **Honest gaps:** Ludo rooms/chat are ephemeral in the single socket
   process (no database, moderation or multi-replica sharing); voice on strict
   NATs may need TURN; live voice with real microphones still needs a manual

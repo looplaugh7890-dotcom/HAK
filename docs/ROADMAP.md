@@ -218,6 +218,28 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       docs updated (D23, README, roadmap); verified with `npx tsc --noEmit`,
       `npm run lint`, `npm test` (168) and `npm run build`
 
+## Ludo die, board sounds and liveliness — **done** (D24)
+
+- [x] Darker glossy amber die with deep near-black, larger pips and gloss
+      highlight; roll-ready idle wiggle
+- [x] Stronger 640 ms multi-hop tumble with pips flickering through random
+      faces before settling on the real roll, including bot/opponent rolls
+      (reduced-motion users see the settled face)
+- [x] Generated dice rattle sound `public/sounds/dice.wav` (nine clicks,
+      ~430 ms) added to `scripts/generate-sounds.mjs` and `useMoveSound`
+      (eleven WAVs total); `public/sounds/README.md` updated
+- [x] State-derived Ludo sound cues (`src/lib/ludo/sounds.ts`,
+      `src/hooks/useLudoSounds.ts`): dice on roll, move, capture, home chime,
+      delayed win flourish; wired into local play and live rooms, follows
+      `moveSounds`, silent on first load/unchanged state/rematch
+- [x] Extra liveliness: capture shockwave and home golden burst overlays,
+      winner trophy pop + colour confetti, frame sheen, breathing active yard,
+      twinkling safe stars, dock pop — all disabled under
+      `prefers-reduced-motion`
+- [x] Tests: `tests/ludo-sounds.test.ts` (8 tests) plus existing 168;
+      docs updated (D24, README, roadmap); verified with `npx tsc --noEmit`,
+      `npm run lint`, `npm test` (176), `npm run build` and browser probes
+
 ---
 
 ## Known honest gaps

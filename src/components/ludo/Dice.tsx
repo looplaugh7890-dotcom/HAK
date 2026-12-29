@@ -1,15 +1,19 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { LudoColor } from "@/lib/ludo/types";
 import { cn } from "@/lib/utils";
 
 /**
- * Ivory six-sided die with ink pips (D22).
+ * Glossy amber six-sided die with deep ink pips (D22, darkened + animated in
+ * D23 polish).
  *
  * Renders as a button when `onClick` is supplied (so it can be rolled with
  * mouse, touch or keyboard) and as a presentational die otherwise. A change
- * of `rollKey` remounts the cube so the roll animation replays for each new
- * throw; a null value shows a blank die before the first roll.
+ * of `rollKey` remounts the cube so the tumble animation replays for each new
+ * throw, and while the tumble plays the pips flicker through random faces
+ * before settling on the real rolled value. A null value shows a blank die
+ * before the first roll. Reduced-motion users get the settled face only.
  */
 
 /** Active pip positions on the 3 × 3 grid, indexed 0..8 (row-major). */
@@ -21,6 +25,10 @@ const PIPS: Record<number, readonly number[]> = {
   5: [0, 2, 4, 6, 8],
   6: [0, 2, 3, 5, 6, 8],
 };
+
+const FACE_FLICKER_MS = 55;
+/** Must finish at or just before the CSS tumble settles (`ludo-die-roll`). */
+const SETTLE_MS = 390;
 
 export interface DiceProps {
   /** Face to show; null before the first roll. */
@@ -47,9 +55,33 @@ export function Dice({
   className,
 }: DiceProps) {
   const face = value !== null && value >= 1 && value <= 6 ? value : null;
-  const active = new Set(face ? PIPS[face] : []);
   const interactive = typeof onClick === "function";
   const animate = face !== null && rollKey !== undefined;
+
+  // Face shown on the pips while the die tumbles; null means show the real roll.
+  const [shuffleFace, setShuffleFace] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!animate || face === null) return;
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const interval = window.setInterval(() => {
+      setShuffleFace(1 + Math.floor(Math.random() * 6));
+    }, FACE_FLICKER_MS);
+    const settle = window.setTimeout(() => {
+      window.clearInterval(interval);
+      setShuffleFace(null);
+    }, SETTLE_MS);
+
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(settle);
+    };
+  }, [animate, face, rollKey]);
+
+  const shownFace = shuffleFace ?? face;
+  const active = new Set(shownFace ? PIPS[shownFace] : []);
   const description =
     face === null ? "Die not rolled yet" : `Die showing ${face}`;
   const classes = cn(
