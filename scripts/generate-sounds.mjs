@@ -121,6 +121,14 @@ function rmsOf(x) {
   return Math.sqrt(s / Math.max(1, x.length));
 }
 
+// Fraction of signal energy above `fc` Hz (proves a sound is warm, not harsh).
+function highEnergyShare(x, fc = 2000) {
+  const hi = highpass(x, fc);
+  const total = rmsOf(x);
+  if (total <= 1e-9) return 0;
+  return (rmsOf(hi) / total) ** 2;
+}
+
 function addTo(buf, startSec, mono) {
   const s0 = Math.round(startSec * SAMPLE_RATE);
   for (let i = 0; i < mono.length; i++) {
@@ -488,42 +496,65 @@ function makeTick() {
 }
 
 /**
- * Dice rattle (Ludo): a short cascade of hard plastic clicks, each a
- * bright noise burst with a tiny high thump, settling at the end. ~430 ms.
+ * Warm dice tumble (Ludo, D25): a soft wooden-felt roll instead of harsh
+ * plastic clicks. A quiet tumbling felt bed glides underneath six gentle
+ * body knocks (~700–1300 Hz band-passed noise + low ~160–230 Hz thumps,
+ * soft 4 ms attacks) and the whole thing is low-passed so nothing is bright
+ * or piercing. ~440 ms.
  */
 function makeDice() {
-  const buf = new Float32Array(Math.round(sec(430) * SAMPLE_RATE));
-  const taps = [
-    { at: 0, gain: 1.0, fc: 2900, f: 640, seed: 71 },
-    { at: 56, gain: 0.8, fc: 3400, f: 720, seed: 72 },
-    { at: 110, gain: 0.95, fc: 2700, f: 600, seed: 73 },
-    { at: 158, gain: 0.68, fc: 3700, f: 780, seed: 74 },
-    { at: 208, gain: 0.86, fc: 3000, f: 660, seed: 75 },
-    { at: 258, gain: 0.6, fc: 3500, f: 740, seed: 76 },
-    { at: 310, gain: 0.7, fc: 2800, f: 620, seed: 77 },
-    { at: 356, gain: 0.45, fc: 3900, f: 800, seed: 78 },
-    { at: 394, gain: 0.3, fc: 4200, f: 860, seed: 79 },
+  const duration = sec(440);
+  const n = Math.round(duration * SAMPLE_RATE);
+  const buf = new Float32Array(n);
+
+  // Soft felt roll bed: slowly swelling low-passed noise, never a hiss.
+  {
+    const seed = 70;
+    let src = whiteNoise(n, seed);
+    src = bandpass(src, 420, 0.9);
+    const p = peakOf(src) || 1;
+    for (let i = 0; i < n; i++) {
+      const t = i / SAMPLE_RATE;
+      // fade in over 35 ms, long gentle decay, tiny settle fade at the end
+      const rise = Math.min(1, t / 0.035);
+      const tail = Math.max(0, (duration - t) / 0.08);
+      const env = rise * Math.exp(-t / 0.24) * Math.min(1, tail);
+      buf[i] += (src[i] / p) * env * 0.22;
+    }
+  }
+
+  // Six soft knocks: low-mid body thump + warm band-passed friction.
+  const knocks = [
+    { at: 6, gain: 0.9, fc: 1020, f: 214, seed: 71 },
+    { at: 68, gain: 0.72, fc: 1180, f: 226, seed: 72 },
+    { at: 128, gain: 0.84, fc: 930, f: 196, seed: 73 },
+    { at: 190, gain: 0.62, fc: 1240, f: 218, seed: 74 },
+    { at: 252, gain: 0.68, fc: 880, f: 182, seed: 75 },
+    { at: 318, gain: 0.5, fc: 1060, f: 170, seed: 76 },
+    { at: 378, gain: 0.36, fc: 820, f: 152, seed: 77 },
   ];
-  for (const tap of taps) {
+  for (const k of knocks) {
     addKnock(buf, {
-      start: sec(tap.at),
-      dur: sec(38),
-      noiseAmp: 1.0 * tap.gain,
-      noiseFc: tap.fc,
-      noiseQ: 4.2,
+      start: sec(k.at),
+      dur: sec(68),
+      noiseAmp: 0.5 * k.gain,
+      noiseFc: k.fc,
+      noiseQ: 1.9,
       noiseMode: 'bp',
-      noiseTau: 0.0085,
-      hp: 900,
-      seed: tap.seed,
-      thumpAmp: 0.55 * tap.gain,
-      fStart: tap.f,
-      fEnd: tap.f * 0.72,
-      thumpTau: 0.009,
-      attack: 0.0005,
-      release: 0.009,
+      noiseTau: 0.026,
+      hp: 180,
+      seed: k.seed,
+      thumpAmp: 0.7 * k.gain,
+      fStart: k.f,
+      fEnd: k.f * 0.62,
+      thumpTau: 0.036,
+      attack: 0.004,
+      release: 0.03,
     });
   }
-  return buf;
+
+  // Roll off any remaining upper-mid edge; keep it round and cosy.
+  return lowpass(buf, 2200, 2);
 }
 
 /* ------------------------------------------------------------------ *
@@ -746,9 +777,17 @@ function verify(name, a) {
         ? ''
         : bad(`quiet high click expected, got ${a.hz} Hz rms=${a.rms} hits=[${a.hits}]`);
     case 'dice':
-      return a.hits.length >= 5 && a.ms >= 350 && a.ms <= 450
+      return a.hits.length >= 5 &&
+        a.hits.length <= 8 &&
+        a.ms >= 380 &&
+        a.ms <= 460 &&
+        a.hz >= 110 &&
+        a.hz <= 1500 &&
+        a.hi <= 0.16
         ? ''
-        : bad(`multi-click dice rattle expected (>=5 hits in 350-450 ms), got hits=[${a.hits}] ${a.ms} ms`);
+        : bad(
+            `warm dice tumble expected (5-8 soft hits, 380-460 ms, 110-1500 Hz, <=16% energy above 2.2 kHz), got hits=[${a.hits}] ${a.ms} ms ${a.hz} Hz hi=${(a.hi * 100).toFixed(1)}%`,
+          );
     default:
       return '';
   }
@@ -767,6 +806,7 @@ for (const { name, make, peak = TARGET_PEAK } of SOUNDS) {
   const hz = Math.round(dominantFreq(samples));
   const hits = onsets(samples);
   const ms = Math.round((samples.length / SAMPLE_RATE) * 1000);
+  const hi = highEnergyShare(samples, 2200);
   results.set(name, { hz, ms, rms, hits });
 
   const problems = [];
@@ -774,7 +814,7 @@ for (const { name, make, peak = TARGET_PEAK } of SOUNDS) {
   if (bytes > 40 * 1024) problems.push('> 40 KB');
   if (peakOf(samples) > TARGET_PEAK + 1e-6) problems.push('clipping');
   if (rms < 0.005) problems.push('silent');
-  const sem = verify(name, { x: samples, hz, ms, rms, hits });
+  const sem = verify(name, { x: samples, hz, ms, rms, hits, hi });
   if (sem) problems.push(sem);
 
   if (problems.length) failed = true;

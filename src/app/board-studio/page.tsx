@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { toast } from "sonner";
 import { Check, Upload, Palette, Pipette } from "lucide-react";
+import type { PieceRenderObject } from "react-chessboard";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,11 @@ import {
   customBoardTheme,
   resolveBoardTheme,
 } from "@/lib/chess/themes";
-import { PIECE_SETS, buildPieceSet } from "@/lib/chess/piece-sets";
+import {
+  PIECE_SETS,
+  buildPieceSet,
+  type PieceSetDefinition,
+} from "@/lib/chess/piece-sets";
 import { useSettings } from "@/stores/settings-store";
 
 /** Starting points offered next to the colour pickers. */
@@ -50,6 +55,77 @@ function ThemePreview({ light, dark }: { light: string; dark: string }) {
   );
 }
 
+const PREVIEW_KEYS: readonly (keyof PieceRenderObject)[] = [
+  "wP",
+  "wN",
+  "wB",
+  "wR",
+  "wQ",
+  "wK",
+  "bP",
+  "bN",
+  "bB",
+  "bR",
+  "bQ",
+  "bK",
+];
+
+/**
+ * One piece-set card: shows the actual white and black army rendered with the
+ * set itself, and selecting the card applies it immediately (D25 polish) —
+ * no separate preview/apply step.
+ */
+function PieceSetCard({
+  set,
+  active,
+  onSelect,
+}: {
+  set: PieceSetDefinition;
+  active: boolean;
+  onSelect: () => void;
+}) {
+  const pieces = useMemo(() => buildPieceSet(set.id), [set.id]);
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={active}
+      aria-label={`Use ${set.name} pieces`}
+      className={cn(
+        "panel group flex flex-col rounded-2xl p-2.5 text-left transition-all hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        active &&
+          "border-primary/60 ring-1 ring-primary/35 shadow-[var(--panel-shadow-hover)]",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="grid grid-cols-6 gap-0.5 rounded-xl border border-border/60 bg-surface-sunken/50 p-1.5"
+      >
+        {PREVIEW_KEYS.map((key) => {
+          const Piece = pieces[key];
+          return (
+            <span
+              key={key}
+              className="flex aspect-square items-center justify-center"
+            >
+              {Piece ? <Piece svgStyle={{ width: "100%", height: "100%" }} /> : null}
+            </span>
+          );
+        })}
+      </span>
+      <span className="mt-2 flex items-center justify-between gap-2">
+        <span className="truncate text-sm font-medium">{set.name}</span>
+        {active ? (
+          <Check className="size-4 shrink-0 text-primary" aria-label="Active" />
+        ) : null}
+      </span>
+      <span className="mt-0.5 text-xs leading-snug text-muted-foreground">
+        {set.description}
+      </span>
+    </button>
+  );
+}
+
 export default function BoardStudioPage() {
   const boardTheme = useSettings((s) => s.boardTheme);
   const setBoardTheme = useSettings((s) => s.setBoardTheme);
@@ -61,8 +137,6 @@ export default function BoardStudioPage() {
   const activeTheme = resolveBoardTheme(boardTheme, customBoard);
   const customTheme = customBoardTheme(customBoard);
   const customActive = boardTheme === CUSTOM_THEME_ID;
-  const [previewSet, setPreviewSet] = useState(pieceSet);
-  const previewPieces = useMemo(() => buildPieceSet(previewSet), [previewSet]);
 
   const updateCustom = (next: { light: string; dark: string }): void => {
     setCustomBoard(next);
@@ -242,66 +316,26 @@ export default function BoardStudioPage() {
         >
           Piece sets
         </h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PIECE_SETS.map((set) => {
             const active = set.id === pieceSet;
-            const Piece = previewPieces.wQ;
-            const PieceDark = previewPieces.bQ;
             return (
-              <div
+              <PieceSetCard
                 key={set.id}
-                className={cn(
-                  "panel rounded-2xl p-3 text-center transition-all hover:border-primary/40",
-                  active &&
-                    "border-primary/60 ring-1 ring-primary/35 shadow-[var(--panel-shadow-hover)]",
-                )}
-              >
-                <div className="mx-auto flex w-full max-w-[7rem] items-end justify-center gap-1">
-                  <span className="aspect-square w-1/2">
-                    {Piece ? <Piece svgStyle={{ width: "100%", height: "100%" }} /> : null}
-                  </span>
-                  <span className="aspect-square w-1/2">
-                    {PieceDark ? (
-                      <PieceDark svgStyle={{ width: "100%", height: "100%" }} />
-                    ) : null}
-                  </span>
-                </div>
-                <p className="mt-2 truncate text-sm font-medium">{set.name}</p>
-                <p className="text-xs leading-snug text-muted-foreground">
-                  {set.description}
-                </p>
-                <div className="mt-2 flex flex-col gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={active ? "secondary" : "outline"}
-                    className="h-7 w-full"
-                    onClick={() => setPreviewSet(set.id)}
-                  >
-                    Preview
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={active ? "default" : "ghost"}
-                    className="h-7 w-full"
-                    disabled={active}
-                    onClick={() => {
-                      setPieceSet(set.id);
-                      setPreviewSet(set.id);
-                      toast.success(`Piece set applied: ${set.name}`);
-                    }}
-                  >
-                    {active ? "In use" : "Apply"}
-                  </Button>
-                </div>
-              </div>
+                set={set}
+                active={active}
+                onSelect={() => {
+                  if (active) return;
+                  setPieceSet(set.id);
+                  toast.success(`Piece set applied: ${set.name}`);
+                }}
+              />
             );
           })}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Previewing <span className="font-medium text-foreground">{previewSet}</span> ·
-          currently in use: <span className="font-medium text-foreground">{pieceSet}</span>
+          Every card is a live preview of the set&apos;s white and black pieces —
+          click one to apply it immediately for this device.
         </p>
       </section>
 

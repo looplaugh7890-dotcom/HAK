@@ -4,6 +4,7 @@ import {
   getGameStatus,
   legalDestinations,
   needsPromotion,
+  positionAfterHistory,
   tryMove,
   type GameStatus,
 } from "@/lib/chess/game";
@@ -238,17 +239,32 @@ export function selectLastMove(s: GameState): { from: Square; to: Square } | nul
  * Only meaningful at the final ply — when reviewing an earlier position the
  * game is not "over", so callers should check `viewPly === plies.length`.
  *
- * Memoised by position key: `getGameStatus` builds a fresh object every call,
- * and returning a new reference each render makes `useSyncExternalStore` loop.
+ * The position is replayed from the start so chess.js has the full move
+ * history (needed for threefold repetition and the 50-move rule), and the
+ * cache key is the whole move line — keying by ply number alone returned a
+ * stale status (including a phantom check highlight) after branching or
+ * starting a new line at the same ply.
+ *
+ * Memoised by line key: `getGameStatus` builds a fresh object every call, and
+ * returning a new reference each render makes `useSyncExternalStore` loop.
  */
 const statusCache = new Map<string, GameStatus>();
 
 export function selectStatus(s: GameState): GameStatus {
-  const key = `${s.startFen}#${s.viewPly}`;
+  const line = s.plies
+    .slice(0, s.viewPly)
+    .map((ply) => ply.san)
+    .join(" ");
+  const key = `${s.startFen}#${line}`;
   const cached = statusCache.get(key);
   if (cached) return cached;
 
-  const status = getGameStatus(chessAt(s.startFen, s.plies, s.viewPly));
+  const status = getGameStatus(
+    positionAfterHistory(
+      s.startFen,
+      s.plies.slice(0, s.viewPly).map((ply) => ply.san),
+    ),
+  );
   if (statusCache.size > 128) statusCache.clear();
   statusCache.set(key, status);
   return status;

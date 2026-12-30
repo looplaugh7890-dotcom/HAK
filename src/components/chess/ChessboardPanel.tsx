@@ -203,7 +203,9 @@ export function ChessboardPanel({
   }, [fen]);
 
   const turn = chess.turn();
-  const gameOver = chess.isGameOver();
+  // The store status carries full move history (threefold repetition, 50-move
+  // draw) that a position-only Chess instance cannot see; combine both.
+  const gameOver = controlled ? chess.isGameOver() : storeStatus.isGameOver || chess.isGameOver();
   const checkSquare = controlled
     ? chess.isCheck()
       ? checkedKingSquare(chess)

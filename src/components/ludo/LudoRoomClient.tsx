@@ -17,6 +17,7 @@ import {
   Check,
   Copy,
   Crown,
+  Dices,
   DoorOpen,
   Loader2,
   Mic,
@@ -31,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { ChatPanel, type ChatSendResult } from "@/components/ludo/ChatPanel";
+import { DiceSkinPicker } from "@/components/ludo/DiceSkinPicker";
 import { LudoBoard } from "@/components/ludo/LudoBoard";
 import { LudoAvatar, LudoSeatCard } from "@/components/ludo/LudoPlayers";
 import { LudoResultCard } from "@/components/ludo/LudoResultCard";
@@ -919,9 +921,13 @@ export function LudoRoomClient({ code }: { code: string }) {
   );
 
   return (
-    <PageContainer size="wide" flushTop className="page-enter">
+    <PageContainer
+      size="wide"
+      flushTop
+      className="page-enter px-2.5 pb-4 sm:px-4 lg:px-8 lg:pb-4"
+    >
       {/* Toolbar: room code, copy actions, status and leave. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-4 lg:py-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 lg:py-3">
         <Button
           asChild
           variant="ghost"
@@ -1004,7 +1010,7 @@ export function LudoRoomClient({ code }: { code: string }) {
         </NoticeCard>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         {/* Board column: changes with the room status. */}
         {roomStatus === "waiting" ? (
           <section className="flex min-w-0 flex-col">
@@ -1012,8 +1018,8 @@ export function LudoRoomClient({ code }: { code: string }) {
               className="board-fit flex flex-col gap-3"
               style={
                 {
-                  "--board-reserve": "14rem",
-                  "--board-max": "40rem",
+                  "--board-reserve": "16.5rem",
+                  "--board-max": "46rem",
                 } as React.CSSProperties
               }
             >
@@ -1067,11 +1073,11 @@ export function LudoRoomClient({ code }: { code: string }) {
         {roomStatus === "playing" && gameState ? (
           <section className="flex min-w-0 flex-col">
             <div
-              className="board-fit flex flex-col gap-3"
+              className="board-fit"
               style={
                 {
-                  "--board-reserve": "24rem",
-                  "--board-max": "44rem",
+                  "--board-reserve": "14.6rem",
+                  "--board-max": "50rem",
                 } as React.CSSProperties
               }
             >
@@ -1087,14 +1093,6 @@ export function LudoRoomClient({ code }: { code: string }) {
                   waitingLabel,
                 }}
               />
-              <LudoTurnCard
-                state={gameState}
-                legalMoves={myTurn ? legalMoves : []}
-                canAct={myTurn}
-                busy={pending === "roll" || pending === "move"}
-                waitingLabel={waitingLabel}
-                onMove={handleMove}
-              />
             </div>
           </section>
         ) : null}
@@ -1102,11 +1100,11 @@ export function LudoRoomClient({ code }: { code: string }) {
         {roomStatus === "finished" && gameState ? (
           <section className="flex min-w-0 flex-col">
             <div
-              className="board-fit flex flex-col gap-3"
+              className="board-fit"
               style={
                 {
-                  "--board-reserve": "28rem",
-                  "--board-max": "42rem",
+                  "--board-reserve": "14.6rem",
+                  "--board-max": "50rem",
                 } as React.CSSProperties
               }
             >
@@ -1115,50 +1113,69 @@ export function LudoRoomClient({ code }: { code: string }) {
                 interactive={false}
                 dice={{ canAct: false, onRoll: handleRoll }}
               />
-              <LudoResultCard
-                state={gameState}
-                description={`${gameState.rolls} rolls · ${gameState.moves} moves · first to bring all four tokens home.`}
-                actions={
-                  isHost ? (
-                    <>
-                      <Button
-                        type="button"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={handleRematch}
-                        disabled={pending !== null || !connected}
-                      >
-                        {pending === "rematch" ? (
-                          <Loader2
-                            className="size-3.5 animate-spin"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          <RotateCcw
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {pending === "rematch" ? "Starting…" : "Rematch"}
-                      </Button>
-                      <span className="text-[11px] text-dim">
-                        Same seats, fresh board.
-                      </span>
-                    </>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Waiting for {hostName} to start a rematch.
-                    </p>
-                  )
-                }
-              />
             </div>
           </section>
         ) : null}
 
-        {/* Rail: seats, voice, chat. */}
+        {/* Rail: turn/result, seats, dice skin, voice, chat. */}
         <aside className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-[calc(4.75rem-var(--focus-shift,0px))] lg:max-h-[calc(100dvh-9.375rem+var(--focus-shift,0px))] lg:self-start lg:overflow-y-auto">
+          {roomStatus === "playing" && gameState ? (
+            <LudoTurnCard
+              state={gameState}
+              legalMoves={myTurn ? legalMoves : []}
+              canAct={myTurn}
+              busy={pending === "roll" || pending === "move"}
+              waitingLabel={waitingLabel}
+              onMove={handleMove}
+            />
+          ) : null}
+          {roomStatus === "finished" && gameState ? (
+            <LudoResultCard
+              state={gameState}
+              description={`${gameState.rolls} rolls · ${gameState.moves} moves · first to bring all four tokens home.`}
+              actions={
+                isHost ? (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={handleRematch}
+                      disabled={pending !== null || !connected}
+                    >
+                      {pending === "rematch" ? (
+                        <Loader2
+                          className="size-3.5 animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <RotateCcw
+                          className="size-3.5"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {pending === "rematch" ? "Starting…" : "Rematch"}
+                    </Button>
+                    <span className="text-[11px] text-dim">
+                      Same seats, fresh board.
+                    </span>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Waiting for {hostName} to start a rematch.
+                  </p>
+                )
+              }
+            />
+          ) : null}
           {seatPanel}
+          <section className="panel rounded-xl p-3" aria-label="Dice skin">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+              <Dices className="size-4 text-primary" aria-hidden="true" />
+              Dice skin
+            </h2>
+            <DiceSkinPicker variant="compact" className="mt-2" />
+          </section>
           <VoicePanel
             voice={voice}
             participants={voiceParticipants}

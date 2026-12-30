@@ -16,7 +16,7 @@ files are **16-bit PCM, mono, 44100 Hz WAV** (standard `RIFF`/`WAVE`, `fmt ` +
 | `lose.wav` | Descending 3-note arpeggio (E5 → C5 → A4), darker and quieter | 375 ms | 32.3 KB |
 | `draw.wav` | Two neutral even tones (A4, 160 ms apart) | 345 ms | 29.8 KB |
 | `tick.wav` | Very quiet, short high clock click (~4 kHz) | 25 ms | 2.2 KB |
-| `dice.wav` | Dice rattle: 9 hard plastic clicks decaying over ~430 ms (Ludo roll) | 430 ms | 38 KB |
+| `dice.wav` | Warm dice tumble: soft felt roll bed + 7 gentle wooden knocks over ~440 ms (Ludo roll) | 440 ms | 37.9 KB |
 
 `tick.wav` is deliberately normalized to a much lower peak (0.22) than the
 other sounds so it stays a background clock tick rather than a foreground
@@ -46,7 +46,7 @@ directory (creating it if needed) and then validates them, failing with a
 non-zero exit code if any sound turns out silent, oversized (> 40 KB),
 clipping, header-mismatched, or lacking the character it is supposed to have
 (hit counts, pitch relationships, ascending/descending arpeggios, dice
-rattle clicks).
+tumble hits and warmth).
 
 To change a sound, edit its `make*()` function in the script — for example
 `noiseFc` (filter cutoff), `fStart`/`fEnd` (thump pitch sweep), `tau`

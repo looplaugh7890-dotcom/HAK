@@ -20,7 +20,11 @@ rating bands are in (D20-D21). The multi-game splash at `/` and full Ludo
 chess room side selection (White / Black / random) and the colourful Ludo
 board with dice on the active team's side are in (D23); the darker animated
 Ludo die, board sound cues (dice, move, capture, home, win) and capture/home/win
-effects are in (D24).
+effects are in (D24). Ludo polish (six dice skins, always-visible roll results,
+bigger boards and touch fixes, a warmer dice sound) is in (D25); chess gained a
+stale check-highlight fix, full draw rules (threefold repetition, stalemate,
+insufficient material, 50-move rule) and eight piece sets across four original
+SVG families with click-to-apply Board Studio cards (D26).
 Phase 6 (polish/deployment) is not built yet; unfinished items say so on
 screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -200,14 +204,16 @@ src/
                        ClassificationBadge
     auth/              SignInForm
     chess/             ChessboardPanel, MoveList, GameControls, PromotionDialog,
-                       PlayerCard, pieces/geometry (original SVG artwork)
+                       PlayerCard, pieces/geometry (four original 45x45 SVG
+                       families: classic, staunton, neo, tournament)
     games/             GameReplay, DeleteGameButton
     home/              GamePicker (splash cards for Chess and Ludo)
     import/            ImportForm (live PGN preview)
     layout/            AppShell, ThemeToggle, PhaseNotice
-    ludo/              LudoBoard, Dice, LudoPlayers, LudoTurnCard,
-                       LudoResultCard, ChatPanel, useLudoVoice, VoicePanel,
-                       LudoLocalGame, LudoLobby, LudoRoomClient, LudoOverview
+    ludo/              LudoBoard, Dice, DiceSkinPicker, LudoPlayers,
+                       LudoTurnCard, LudoResultCard, ChatPanel, useLudoVoice,
+                       VoicePanel, LudoLocalGame, LudoLobby, LudoRoomClient,
+                       LudoOverview
     multiplayer/       LobbyClient, JoinGate, RoomClock, LiveEval
     puzzles/           PuzzleTrainer (board + coaching rail), PuzzleSpotlight
     ui/                shadcn components (premium panel primitives)
@@ -230,7 +236,8 @@ src/
     multiplayer/       time controls, public game state, protocol types,
                        signed socket tickets and client helpers
     ludo/              types, board, engine (rules), bot, layout, protocol,
-                       validation, client (socket + storage helpers)
+                       validation, client (socket + storage helpers), diceSkins
+                       (six skins), roll (derived roll presentation)
     chess/             game, pgn, openings, themes, piece-sets, material,
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
@@ -256,6 +263,12 @@ public/engine/         Stockfish WASM + licence/source pointers (tracked in
   legality on its own, and the server will never trust a client-supplied
   position: the multiplayer room server rebuilds every game by replaying
   stored SAN moves from the initial FEN before accepting a request (D12).
+- Status, check highlights and draws come from replaying the full move history
+  with `positionAfterHistory` (D26). Checkmate, threefold repetition,
+  stalemate, insufficient material and the 50-move rule are reported in both
+  local and multiplayer games, and the status cache is keyed by the full line
+  so a checking line can never leave a stale red square on a later branch or
+  new game.
 - Numbers on the dashboard are real database counts, or an explicit
   "not configured" message — never placeholders.
 - Importing re-parses the PGN with `chess.js` on the server; the preview on
@@ -429,6 +442,24 @@ change, stop or unmount.
   All board-fit reserves, rail widths, focus-mode and collapsed-sidebar
   behaviours are preserved unchanged.
 
+## Piece sets and Board Studio (D26)
+
+- **Four original SVG families, eight sets:** `src/components/chess/pieces/geometry.tsx`
+  holds four 45×45 silhouette families — `classic` (balanced house shapes),
+  `staunton` (carved tournament profile), `neo` (bold flat silhouettes in the
+  chess.com mould) and `tournament` (crisp outlined pieces in the lichess
+  mould) — each with all six piece types. `src/lib/chess/piece-sets.ts`
+  combines them with palettes and detail strokes into eight selectable sets:
+  Classic, Alpha, Modern, Minimal and Royal (classic family), Staunton, Neo
+  and Tournament. No third-party Cburnett/CBY-SA artwork is bundled;
+  everything is original to this repository.
+- **Click-to-apply `/board-studio`:** the old Preview/Apply step is gone.
+  `PieceSetCard` buttons sit in a responsive 1/2/4-column grid, each rendering
+  all 12 real white and black pieces (6×2) for that set, and clicking applies
+  the set immediately with `aria-pressed` state, a confirmation toast and the
+  persisted `pieceSet` setting. The same data drives `/play`, promotion
+  dialogs and settings previews.
+
 ## Ludo and the game picker (D22)
 
 - **Splash (`/`):** the app opens on a game picker instead of redirecting to
@@ -492,6 +523,31 @@ change, stop or unmount.
   token reaching home a golden burst on the board, winners get a trophy pop
   with falling colour confetti, and the frame, active yard and safe stars
   carry subtle ambient motion (all disabled under `prefers-reduced-motion`).
+- **Ludo polish (D25):**
+  - **Six dice skins:** Golden (default), Ivory, Ruby, Sapphire, Emerald and
+    Obsidian, defined in `src/lib/ludo/diceSkins.ts` with CSS custom
+    properties. `DiceSkinPicker` is a radio group on the local table rail, the
+    live-room rail and the `/settings` "Ludo dice" card; the choice persists in
+    `chessverse-settings` as `diceSkin` and recolours the dock die, the result
+    die and every preview at once.
+  - **Roll result always visible:** `src/lib/ludo/roll.ts` derives the roll
+    presentation from game state. `LudoTurnCard` shows the rolled number with
+    the die after every roll — including no-legal-move passes and third-six
+    forfeits — while the board dock only displays the face during the move
+    phase, so the number never appears on the next player's die.
+  - **Bigger board, touch-friendly:** local and live-room playing views put the
+    board alone in the main column and the TurnCard/ResultCard first in the
+    rail; `.board-fit` uses `14.6rem` reserve and `50rem` max (642 px at
+    1440×900, 768 px at 1920×1080 with no page scroll, 510 px at 1366×768;
+    waiting-room preview `16.5rem`/`46rem`), and phones match the chess board
+    edge-to-edge (358 px at 390 px). The whole active roll dock is one
+    `<button aria-label="Roll the die">`, legal tokens have larger hit areas,
+    and move chips are at least 40 px tall.
+  - **Warmer dice sound:** `makeDice()` is a 440 ms felt-noise bed with seven
+    soft low-mid knocks, low-passed at 2.2 kHz (38,852 bytes, 137 Hz dominant);
+    the generator's validation enforces 5–8 onsets, 380–460 ms, 110–1500 Hz
+    dominant and ≤16% energy above 2.2 kHz, and `public/sounds/dice.wav` was
+    regenerated.
 - **Honest gaps:** Ludo rooms/chat are ephemeral in the single socket
   process (no database, moderation or multi-replica sharing); voice on strict
   NATs may need TURN; live voice with real microphones still needs a manual
@@ -504,8 +560,9 @@ Read [`docs/DECISIONS.md`](docs/DECISIONS.md) before redistributing.
 
 - App code: MIT.
 - `chess.js` BSD-2-Clause, `react-chessboard` MIT, `cn` MIT.
-- Piece artwork is original to this repository (the Cburnett-derived default
-  set was avoided to keep share-alike licences out of the project).
+- Piece artwork is original to this repository across four SVG families
+  (the Cburnett-derived default set was avoided to keep share-alike licences
+  out of the project).
 - **Stockfish (GPL-3.0)** is used as an unmodified separate work: the
   official `stockfish` npm build (19.0.2) is copied verbatim into
   `public/engine/` and loaded into a Web Worker, spoken to only over UCI

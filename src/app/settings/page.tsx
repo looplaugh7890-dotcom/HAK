@@ -4,11 +4,13 @@ import Link from "next/link";
 import {
   ArrowRight,
   Cpu,
+  Dices,
   Eye,
   Palette,
   PanelsTopLeft,
   SlidersHorizontal,
 } from "lucide-react";
+import { DiceSkinPicker } from "@/components/ludo/DiceSkinPicker";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -133,6 +135,17 @@ export default function SettingsPage() {
                 {settings.boardOrientation === "white" ? "White" : "Black"}
               </button>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeading
+            icon={Dices}
+            title="Ludo dice"
+            description="The die skin used on local Ludo tables and live rooms."
+          />
+          <CardContent>
+            <DiceSkinPicker />
           </CardContent>
         </Card>
 

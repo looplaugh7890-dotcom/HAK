@@ -159,6 +159,29 @@ export function replaySan(sans: string[], fen?: string): Chess {
   return chess;
 }
 
+/**
+ * Position after replaying `sans` from `startFen`, keeping chess.js's full
+ * move history so history-dependent rules (threefold repetition, 50-move
+ * draw) see every prior position. A bare `new Chess(fen)` has no history and
+ * can never detect a repetition.
+ */
+export function positionAfterHistory(
+  startFen: string,
+  sans: readonly string[],
+): Chess {
+  const chess = new Chess(startFen);
+  for (const san of sans) {
+    try {
+      chess.move(san);
+    } catch {
+      // Stop at the first move that cannot be replayed; callers only pass
+      // SAN lists they have already validated.
+      break;
+    }
+  }
+  return chess;
+}
+
 /** Replay from a list of verbose moves (uses their recorded FENs). */
 export function replayMoves(moves: Move[]): Chess {
   const chess = new Chess();

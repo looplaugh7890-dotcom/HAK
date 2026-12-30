@@ -23,9 +23,10 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - [x] `/play` — full local game: click-to-move and drag, legal-move dots,
       last-move and check highlights, promotion dialog, take-back, step/go-to,
       flip, PGN copy, new-game confirmation
-- [x] `/board-studio` — 8 board themes × 6 piece sets applied live
-- [x] `/settings` — orientation, coordinates, sounds, theme preferences
-- [x] Move sounds (10 synthesised WAVs) with mute toggle
+- [x] `/board-studio` — 8 board themes × 8 piece sets across 4 original SVG families, applied live on click with all 12 pieces shown on every card (D26)
+- [x] `/settings` — orientation, coordinates, sounds, Ludo dice skin, theme preferences
+- [x] Move sounds (11 synthesised WAVs) with mute toggle
+- [x] Real draw rules on `/play` and in multiplayer: threefold repetition, stalemate, insufficient material and 50-move rule; stale check-highlight cache fixed (D26)
 - [x] `/dashboard` — real DB-backed counts, honest empty/unconfigured/error
       states; counts are scoped to this browser's owner cookie (D10), never
       global — a shared cluster would otherwise present other projects'
@@ -239,6 +240,37 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - [x] Tests: `tests/ludo-sounds.test.ts` (8 tests) plus existing 168;
       docs updated (D24, README, roadmap); verified with `npx tsc --noEmit`,
       `npm run lint`, `npm test` (176), `npm run build` and browser probes
+
+## Ludo polish and chess rules/piece sets — **done** (D25–D26)
+
+- [x] Ludo dice skins (D25): six skins (`golden` default, `ivory`, `ruby`,
+      `sapphire`, `emerald`, `obsidian`), persisted `diceSkin` setting and a
+      reusable `DiceSkinPicker` on the local table, live rooms and `/settings`
+- [x] Roll result always visible in `LudoTurnCard` even when a roll has no
+      legal move or forfeits (third six), while the board dock only shows the
+      face during the move phase so it never leaks onto the next player's die;
+      pure `src/lib/ludo/roll.ts` helpers with tests
+- [x] Bigger Ludo board and better touch play: board-only playing column with
+      rail TurnCard/ResultCard, `14.6rem`/`50rem` fit (642 px at 1440x900,
+      768 px at 1920x1080), phone board edge-to-edge matching chess, whole
+      active dock is a roll button, larger token hit areas and 40 px+ chips
+- [x] Warmer dice sound (D25): felt bed + seven soft low-mid knocks, 440 ms,
+      38,852 bytes, 137 Hz dominant, <=16% energy above 2.2 kHz; validation
+      updated and `public/sounds/dice.wav` regenerated
+- [x] Chess check highlight fix and draw rules (D26): full-line status cache
+      and history replay (`positionAfterHistory`), threefold repetition,
+      stalemate, insufficient material and 50-move draws reported and used by
+      local and multiplayer boards; regression tests for phantom check
+- [x] Chess piece sets and live picker (D26): four original SVG families
+      (classic, Staunton, Neo, Tournament) combined into eight selectable sets
+      (Classic, Staunton, Neo, Tournament, Alpha, Modern, Minimal, Royal);
+      Board Studio cards show all 12 pieces and apply on click with no
+      Preview/Apply step
+- [x] Tests: `tests/ludo-dice-roll.test.ts` (7) and `tests/chess-rules.test.ts`
+      (6) plus existing 174; `npx tsc --noEmit`, `npm run lint`, `npm test`
+      (187/187, 49 suites), `npm run build`; headless browser checks on local
+      and live Ludo tables, `/board-studio`, `/play` and `/settings` with no
+      console errors
 
 ---
 

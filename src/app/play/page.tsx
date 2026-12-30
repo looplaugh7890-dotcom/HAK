@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Chess } from "chess.js";
 import {
   Grid3x3,
   Swords,
@@ -38,7 +37,7 @@ import {
 import { PageContainer } from "@/components/layout/PageContainer";
 import { EvalBar } from "@/components/analysis/EvalBar";
 import { getMaterialSummary } from "@/lib/chess/material";
-import { getGameStatus } from "@/lib/chess/game";
+import { getGameStatus, positionAfterHistory } from "@/lib/chess/game";
 import { buildLocalPgn } from "@/lib/chess/localPgn";
 import { analysisPgnHref } from "@/lib/analysis/links";
 import { BotEngine, type BotHintResult } from "@/lib/engine/bot";
@@ -127,7 +126,16 @@ export default function PlayPage() {
 
   /* ------------------------------ position ------------------------------ */
 
-  const position = useMemo(() => new Chess(fen), [fen]);
+  // Replay from the start so chess.js keeps full history for threefold
+  // repetition and 50-move draws (a bare `new Chess(fen)` forgets them).
+  const sansUpToView = useMemo(
+    () => plies.slice(0, viewPly).map((ply) => ply.san),
+    [plies, viewPly],
+  );
+  const position = useMemo(
+    () => positionAfterHistory(startFen, sansUpToView),
+    [startFen, sansUpToView],
+  );
   const baseStatus = useMemo(() => getGameStatus(position), [position]);
   // A local resignation is an overlay on the board state: the game store is
   // never mutated, but the board locks, the result reads Resignation and the

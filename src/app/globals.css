@@ -430,7 +430,7 @@
     flex-direction: column;
     isolation: isolate;
     border-radius: 1.9rem;
-    padding: clamp(0.5rem, 1.5vw, 0.95rem);
+    padding: clamp(0.375rem, 1.2vw, 0.8rem);
     background:
       repeating-linear-gradient(
         135deg,
@@ -503,13 +503,13 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.4rem;
     align-items: center;
-    min-height: 2.55rem;
+    min-height: 3rem;
   }
   .ludo-board-frame.has-dice .ludo-dice-band-top {
-    padding-bottom: clamp(0.28rem, 0.7vw, 0.45rem);
+    padding-bottom: clamp(0.2rem, 0.5vw, 0.35rem);
   }
   .ludo-board-frame.has-dice .ludo-dice-band-bottom {
-    padding-top: clamp(0.28rem, 0.7vw, 0.45rem);
+    padding-top: clamp(0.2rem, 0.5vw, 0.35rem);
   }
   .ludo-dice-slot {
     display: flex;
@@ -526,9 +526,14 @@
     gap: 0.42rem;
     min-width: 0;
     max-width: 100%;
-    padding: 0.2rem 0.55rem 0.2rem 0.22rem;
+    padding: 0.15rem 0.55rem 0.15rem 0.22rem;
+    border: 0;
     border-radius: 0.95rem;
     color: var(--ludo-on);
+    font: inherit;
+    text-align: inherit;
+    user-select: none;
+    touch-action: manipulation;
     background:
       radial-gradient(
         110% 150% at 16% 0%,
@@ -549,7 +554,7 @@
   }
   .ludo-dice-dock.is-right {
     flex-direction: row-reverse;
-    padding: 0.2rem 0.22rem 0.2rem 0.55rem;
+    padding: 0.15rem 0.22rem 0.15rem 0.55rem;
     text-align: right;
   }
   .ludo-dice-dock.is-active {
@@ -561,9 +566,22 @@
       ludo-dock-pop 380ms cubic-bezier(0.22, 1.35, 0.36, 1) both,
       ludo-dock-glow 1.7s ease-in-out 380ms infinite;
   }
+  .ludo-dice-dock.is-roll-button {
+    cursor: pointer;
+  }
+  .ludo-dice-dock.is-roll-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .ludo-dice-dock.is-roll-button:active:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .ludo-dice-dock.is-roll-button:disabled {
+    cursor: default;
+  }
   .ludo-dice-dock .ludo-dice-in-dock {
-    width: clamp(2.05rem, 5vw, 2.55rem);
-    height: clamp(2.05rem, 5vw, 2.55rem);
+    width: clamp(2.75rem, 4vw, 2.9rem);
+    height: clamp(2.75rem, 4vw, 2.9rem);
     border-radius: 24%;
   }
   .ludo-dice-copy {
@@ -907,7 +925,7 @@
   .ludo-move-hint {
     position: absolute;
     z-index: 4;
-    width: 5%;
+    width: 6%;
     aspect-ratio: 1 / 1;
     transform: translate(-50%, -50%);
     border-radius: 999px;
@@ -926,6 +944,7 @@
     padding: 0;
     border: 0;
     border-radius: 999px;
+    touch-action: manipulation;
     transform: translate(-50%, -50%);
     background:
       radial-gradient(
@@ -974,6 +993,13 @@
     cursor: pointer;
     animation: ludo-token-pulse 1.25s ease-in-out infinite;
   }
+  /* Invisible expanded touch target around legal tokens (D25 playability). */
+  .ludo-token.is-legal::before {
+    content: "";
+    position: absolute;
+    inset: -34%;
+    border-radius: 999px;
+  }
   .ludo-token.is-legal:hover {
     filter: brightness(1.12) saturate(1.05);
   }
@@ -982,8 +1008,26 @@
     outline-offset: 3px;
   }
 
-  /* Die: glossy dark amber cube with deep near-black pips (D23 polish). */
+  /*
+   * Die: glossy cube with deep pips (D23 polish). Colours come from custom
+   * properties keyed by `data-dice-skin` (D25); golden is the default look
+   * and each extra skin only overrides the palette.
+   */
   .ludo-die {
+    --die-hi: #ffdf8c;
+    --die-mid: #eda423;
+    --die-lo: #bd6d07;
+    --die-shadow: #713700;
+    --die-rim: #2a1700;
+    --die-halo: rgb(255 226 148 / 0.34);
+    --die-under: rgb(38 20 0 / 0.62);
+    --die-edge: rgb(255 255 255 / 0.72);
+    --die-inset: rgb(86 42 0 / 0.5);
+    --die-pip-hi: #4a3a20;
+    --die-pip-mid: #1b1204;
+    --die-pip-lo: #030200;
+    --die-pip-inset: rgb(0 0 0 / 0.7);
+    --die-pip-glint: rgb(255 236 180 / 0.32);
     position: relative;
     display: inline-grid;
     grid-template-columns: repeat(3, 1fr);
@@ -997,21 +1041,101 @@
     border-radius: 26%;
     background: radial-gradient(
       125% 125% at 30% 14%,
-      #ffdf8c 0%,
-      #eda423 28%,
-      #bd6d07 60%,
-      #713700 100%
+      var(--die-hi) 0%,
+      var(--die-mid) 28%,
+      var(--die-lo) 60%,
+      var(--die-shadow) 100%
     );
     box-shadow:
-      0 0 0 1.5px #2a1700,
-      0 0 0 3px rgb(255 226 148 / 0.34),
-      0 3px 0 0 rgb(38 20 0 / 0.62),
+      0 0 0 1.5px var(--die-rim),
+      0 0 0 3px var(--die-halo),
+      0 3px 0 0 var(--die-under),
       0 14px 24px -10px rgb(0 0 0 / 0.72),
-      inset 0 1.5px 0 rgb(255 255 255 / 0.72),
-      inset 0 -4px 7px rgb(86 42 0 / 0.5);
+      inset 0 1.5px 0 var(--die-edge),
+      inset 0 -4px 7px var(--die-inset);
     transition:
       transform 160ms ease,
       box-shadow 160ms ease;
+  }
+  .ludo-die[data-dice-skin="ivory"] {
+    --die-hi: #fffdf5;
+    --die-mid: #f5ecd7;
+    --die-lo: #d9c8a3;
+    --die-shadow: #a98e5c;
+    --die-rim: #5a4a2c;
+    --die-halo: rgb(255 249 228 / 0.3);
+    --die-under: rgb(74 58 28 / 0.55);
+    --die-edge: rgb(255 255 255 / 0.95);
+    --die-inset: rgb(120 96 52 / 0.35);
+    --die-pip-hi: #5b4630;
+    --die-pip-mid: #2a1d0f;
+    --die-pip-lo: #0d0702;
+    --die-pip-inset: rgb(0 0 0 / 0.55);
+    --die-pip-glint: rgb(255 250 235 / 0.65);
+  }
+  .ludo-die[data-dice-skin="ruby"] {
+    --die-hi: #ffb3be;
+    --die-mid: #e8334c;
+    --die-lo: #a3112b;
+    --die-shadow: #580618;
+    --die-rim: #3c0410;
+    --die-halo: rgb(255 168 182 / 0.34);
+    --die-under: rgb(48 3 12 / 0.66);
+    --die-edge: rgb(255 255 255 / 0.62);
+    --die-inset: rgb(70 0 14 / 0.5);
+    --die-pip-hi: #fff7f2;
+    --die-pip-mid: #ffe1d8;
+    --die-pip-lo: #e6ac9e;
+    --die-pip-inset: rgb(90 10 24 / 0.55);
+    --die-pip-glint: rgb(255 255 255 / 0.35);
+  }
+  .ludo-die[data-dice-skin="sapphire"] {
+    --die-hi: #a8d8ff;
+    --die-mid: #2f7ff0;
+    --die-lo: #0d43a8;
+    --die-shadow: #051c5c;
+    --die-rim: #041233;
+    --die-halo: rgb(164 214 255 / 0.34);
+    --die-under: rgb(4 15 48 / 0.66);
+    --die-edge: rgb(255 255 255 / 0.65);
+    --die-inset: rgb(4 22 80 / 0.5);
+    --die-pip-hi: #f4fbff;
+    --die-pip-mid: #d9eeff;
+    --die-pip-lo: #9fc8ef;
+    --die-pip-inset: rgb(8 34 92 / 0.55);
+    --die-pip-glint: rgb(255 255 255 / 0.35);
+  }
+  .ludo-die[data-dice-skin="emerald"] {
+    --die-hi: #b4f5cf;
+    --die-mid: #23b56a;
+    --die-lo: #0a7a45;
+    --die-shadow: #034022;
+    --die-rim: #022614;
+    --die-halo: rgb(168 244 202 / 0.34);
+    --die-under: rgb(2 26 14 / 0.66);
+    --die-edge: rgb(255 255 255 / 0.65);
+    --die-inset: rgb(2 52 28 / 0.5);
+    --die-pip-hi: #f6fff9;
+    --die-pip-mid: #dcf7e6;
+    --die-pip-lo: #a5dcc0;
+    --die-pip-inset: rgb(4 58 30 / 0.55);
+    --die-pip-glint: rgb(255 255 255 / 0.35);
+  }
+  .ludo-die[data-dice-skin="obsidian"] {
+    --die-hi: #a7b1c6;
+    --die-mid: #3b4458;
+    --die-lo: #1c2231;
+    --die-shadow: #090c15;
+    --die-rim: #04060c;
+    --die-halo: rgb(160 174 204 / 0.32);
+    --die-under: rgb(3 5 12 / 0.7);
+    --die-edge: rgb(255 255 255 / 0.5);
+    --die-inset: rgb(0 0 0 / 0.55);
+    --die-pip-hi: #fff2c8;
+    --die-pip-mid: #e9b94f;
+    --die-pip-lo: #9a6a14;
+    --die-pip-inset: rgb(58 34 0 / 0.6);
+    --die-pip-glint: rgb(255 236 180 / 0.4);
   }
   /* Glossy highlight arc across the top of the cube (behind the pips). */
   .ludo-die::after {
@@ -1027,6 +1151,10 @@
     );
     pointer-events: none;
   }
+  .ludo-die-sm {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
   .ludo-die-lg {
     width: 4rem;
     height: 4rem;
@@ -1039,13 +1167,13 @@
     border-radius: 999px;
     background: radial-gradient(
       circle at 36% 30%,
-      #4a3a20 0%,
-      #1b1204 38%,
-      #030200 100%
+      var(--die-pip-hi) 0%,
+      var(--die-pip-mid) 38%,
+      var(--die-pip-lo) 100%
     );
     box-shadow:
-      inset 0 2px 2px rgb(0 0 0 / 0.7),
-      0 1px 0 rgb(255 236 180 / 0.32);
+      inset 0 2px 2px var(--die-pip-inset),
+      0 1px 0 var(--die-pip-glint);
   }
   .ludo-die-pip.is-off {
     visibility: hidden;
@@ -1056,13 +1184,13 @@
   .ludo-die-interactive:hover:not(:disabled) {
     transform: translateY(-2px) rotate(-4deg) scale(1.04);
     box-shadow:
-      0 0 0 1.5px #2a1700,
-      0 0 0 3px rgb(255 226 148 / 0.38),
+      0 0 0 1.5px var(--die-rim),
+      0 0 0 3px var(--die-halo),
       0 0 0 6px color-mix(in srgb, var(--ludo-fill, var(--primary)) 32%, transparent),
-      0 4px 0 0 rgb(38 20 0 / 0.62),
+      0 4px 0 0 var(--die-under),
       0 17px 28px -10px rgb(0 0 0 / 0.68),
-      inset 0 1.5px 0 rgb(255 255 255 / 0.78),
-      inset 0 -4px 7px rgb(86 42 0 / 0.5);
+      inset 0 1.5px 0 var(--die-edge),
+      inset 0 -4px 7px var(--die-inset);
   }
   .ludo-die-interactive:active:not(:disabled) {
     transform: translateY(1px) scale(0.95);
@@ -1088,6 +1216,153 @@
     animation:
       ludo-die-roll 640ms cubic-bezier(0.24, 1.16, 0.36, 1) both,
       ludo-die-idle 1.7s ease-in-out 640ms infinite;
+  }
+
+  /* Roll result badge in the turn card (D25): always shown after a roll. */
+  .ludo-roll-result {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.55rem;
+    max-width: 100%;
+    padding: 0.28rem 0.7rem 0.28rem 0.32rem;
+    border: 1px solid color-mix(in srgb, var(--ludo-fill) 46%, var(--border));
+    border-radius: 1rem;
+    background:
+      radial-gradient(
+        120% 140% at 12% 0%,
+        color-mix(in srgb, var(--ludo-fill) 16%, transparent),
+        transparent 58%
+      ),
+      color-mix(in srgb, var(--ludo-fill) 8%, var(--surface));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 8px 16px -14px color-mix(in srgb, var(--ludo-fill) 70%, transparent);
+  }
+  .ludo-roll-result[data-outcome="no-moves"],
+  .ludo-roll-result[data-outcome="forfeit"] {
+    border-style: dashed;
+  }
+  .ludo-roll-result .ludo-roll-die {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+  .ludo-roll-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.08rem;
+    min-width: 0;
+  }
+  .ludo-roll-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.32rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--foreground);
+  }
+  .ludo-roll-who {
+    color: var(--muted-foreground);
+  }
+  .ludo-roll-value {
+    font-family: var(--font-geist-mono);
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1;
+    color: color-mix(in srgb, var(--ludo-fill) 45%, var(--foreground));
+  }
+  .ludo-roll-note {
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--muted-foreground);
+  }
+  .ludo-roll-result[data-outcome="no-moves"] .ludo-roll-note,
+  .ludo-roll-result[data-outcome="forfeit"] .ludo-roll-note {
+    color: var(--foreground);
+  }
+
+  /* Dice skin picker (D25): swatch buttons used in setup, rails and settings. */
+  .ludo-skin-picker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  @media (min-width: 420px) {
+    .ludo-skin-picker {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .ludo-skin-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    border-radius: 0.9rem;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    color: var(--foreground);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease,
+      box-shadow 180ms ease,
+      transform 120ms ease;
+  }
+  .ludo-skin-option:hover {
+    border-color: color-mix(in srgb, var(--primary) 40%, var(--border));
+    background: color-mix(in srgb, var(--secondary) 50%, var(--surface));
+  }
+  .ludo-skin-option:active {
+    transform: translateY(1px);
+  }
+  .ludo-skin-option:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .ludo-skin-option.is-selected {
+    border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--primary) 26%, transparent),
+      0 10px 20px -18px color-mix(in srgb, var(--primary) 80%, transparent);
+  }
+  .ludo-skin-option .ludo-skin-preview {
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 26%;
+  }
+  .ludo-skin-name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ludo-skin-picker.is-compact {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  .ludo-skin-picker.is-compact .ludo-skin-option {
+    gap: 0.35rem;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.35rem;
+    border-radius: 0.7rem;
+  }
+  .ludo-skin-picker.is-compact .ludo-skin-preview {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+  .ludo-skin-picker.is-compact .ludo-skin-name {
+    font-size: 0.64rem;
   }
 
   /* Seat cards and avatars (local players, waiting room, voice and chat). */
@@ -1480,7 +1755,8 @@
     .ludo-dice-dock.is-can-roll,
     .ludo-dice-prompt.is-cta,
     .ludo-result-trophy,
-    .ludo-confetti-piece {
+    .ludo-confetti-piece,
+    .ludo-skin-option {
       animation: none !important;
       transition: none !important;
     }

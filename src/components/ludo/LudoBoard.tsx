@@ -13,6 +13,7 @@ import {
 } from "@/lib/ludo/board";
 import { getLegalMoves } from "@/lib/ludo/engine";
 import { computeTokenLayouts, type TokenLayout } from "@/lib/ludo/layout";
+import { dockDiceValue } from "@/lib/ludo/roll";
 import {
   LUDO_COLORS,
   type LudoColor,
@@ -36,9 +37,12 @@ import { cn } from "@/lib/utils";
  * When `dice` is supplied (and the board is not `decorative`), each seated
  * team gets a dock on its own side of the frame — Red/Green above, Blue/
  * Yellow below. Only the side to move shows the die and prompt; when it is
- * this browser's turn the die is the roll button. Passing `onMove` makes the
- * legal tokens pulsing buttons and the destination squares dashed hints.
- * `decorative` renders a static, aria-hidden board for illustration slots.
+ * this browser's turn to roll, the whole dock is a single large button.
+ * The active dock shows the rolled face only while that player owes a move
+ * and a blank waiting die otherwise (D25), so a no-move roll never leaks
+ * onto the next player's die. Passing `onMove` makes the legal tokens
+ * pulsing buttons and the destination squares dashed hints. `decorative`
+ * renders a static, aria-hidden board for illustration slots.
  */
 
 const START_GLYPH: Record<LudoColor, string> = {
@@ -192,6 +196,7 @@ export function LudoBoard({
   const finished = state.winner !== null || state.phase === "finished";
   const activeColor = finished ? null : state.turn;
   const showDice = !decorative && dice !== undefined;
+  const dockFace = dockDiceValue(state);
 
   const renderDock = (color: LudoColor) => {
     const player = playerByColor.get(color);
@@ -226,68 +231,88 @@ export function LudoBoard({
     }
 
     const mine = Boolean(dice?.canAct);
-    const canRoll =
-      mine && state.phase === "roll" && !dice?.busy && !finished;
+    const canRoll = mine && state.phase === "roll" && !finished;
+    const busy = Boolean(dice?.busy);
     let prompt: string;
     if (state.phase === "roll") {
-      prompt = mine
-        ? "Tap here to roll the dice"
-        : (dice?.waitingLabel ?? `${player.name} is rolling…`);
+      if (mine) {
+        prompt = busy ? "Rolling…" : "Tap to roll the dice";
+      } else {
+        prompt = dice?.waitingLabel ?? `${player.name} is rolling…`;
+      }
     } else {
       prompt = mine
         ? "Tap a glowing token to move"
         : (dice?.waitingLabel ?? `${player.name} is choosing a move…`);
     }
     const promptId = `ludo-dice-prompt-${color}`;
+    const dockClass = cn(
+      "ludo-dice-dock is-active",
+      canRoll && !busy && "is-can-roll",
+      state.phase === "move" && "is-moving",
+      canRoll && "is-roll-button",
+    );
+    const die = (
+      <Dice
+        size="lg"
+        value={dockFace}
+        rollKey={state.rolls}
+        color={color}
+        label={
+          dockFace === null
+            ? canRoll
+              ? "Die ready to roll"
+              : `${player.name} is rolling`
+            : `Die showing ${dockFace}`
+        }
+        className="ludo-dice-in-dock"
+      />
+    );
+    const copy = (
+      <span className="ludo-dice-copy">
+        <span className="ludo-dice-name">
+          {player.name}
+          {player.isBot ? <span className="ludo-dice-tag">Bot</span> : null}
+        </span>
+        <span
+          id={promptId}
+          className={cn("ludo-dice-prompt", canRoll && !busy && "is-cta")}
+        >
+          {prompt}
+        </span>
+      </span>
+    );
+
+    if (canRoll) {
+      return (
+        <div
+          key={`dock-${color}`}
+          className={cn("ludo-dice-slot", align === "right" && "is-right")}
+        >
+          <button
+            type="button"
+            className={dockClass}
+            data-ludo-color={color}
+            onClick={dice?.onRoll}
+            disabled={busy}
+            aria-label="Roll the die"
+            aria-describedby={promptId}
+          >
+            {die}
+            {copy}
+          </button>
+        </div>
+      );
+    }
 
     return (
       <div
         key={`dock-${color}`}
         className={cn("ludo-dice-slot", align === "right" && "is-right")}
       >
-        <div
-          className={cn(
-            "ludo-dice-dock is-active",
-            canRoll && "is-can-roll",
-            state.phase === "move" && "is-moving",
-          )}
-          data-ludo-color={color}
-        >
-          {canRoll ? (
-            <Dice
-              size="lg"
-              value={state.dice}
-              rollKey={state.rolls}
-              color={color}
-              onClick={dice?.onRoll}
-              disabled={dice?.busy}
-              label="Roll the die"
-              className="ludo-dice-in-dock"
-            />
-          ) : (
-            <Dice
-              size="lg"
-              value={state.dice}
-              rollKey={state.rolls}
-              color={color}
-              label={
-                state.dice === null ? `${player.name} is rolling` : undefined
-              }
-              className="ludo-dice-in-dock"
-            />
-          )}
-          <div className="ludo-dice-copy">
-            <span className="ludo-dice-name">
-              {player.name}
-              {player.isBot ? <span className="ludo-dice-tag">Bot</span> : null}
-            </span>
-            <span
-              id={promptId}
-              className={cn("ludo-dice-prompt", canRoll && "is-cta")}
-            >
-              {prompt}
-            </span>
-          </div>
+        <div className={dockClass} data-ludo-color={color}>
+          {die}
+          {copy}
         </div>
       </div>
     );

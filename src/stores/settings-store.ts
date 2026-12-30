@@ -1,6 +1,12 @@
+import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { DEFAULT_THEME_ID } from "@/lib/chess/themes";
+import {
+  DEFAULT_DICE_SKIN,
+  resolveDiceSkin,
+  type LudoDiceSkinId,
+} from "@/lib/ludo/diceSkins";
 
 /**
  * User-facing board preferences.
@@ -22,6 +28,8 @@ export interface SettingsState {
   sidebarCollapsed: boolean;
   /** Board-first chrome: hides the top bar so the board gains its height. */
   focusMode: boolean;
+  /** Ludo dice skin shared by local tables and live rooms (D25). */
+  diceSkin: LudoDiceSkinId;
 
   setBoardTheme: (id: string) => void;
   setCustomBoard: (colors: { light: string; dark: string }) => void;
@@ -35,6 +43,7 @@ export interface SettingsState {
   toggleSidebarCollapsed: () => void;
   setFocusMode: (value: boolean) => void;
   toggleFocusMode: () => void;
+  setDiceSkin: (id: string) => void;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -49,6 +58,7 @@ export const useSettings = create<SettingsState>()(
       evaluationBarEnabled: true,
       sidebarCollapsed: false,
       focusMode: false,
+      diceSkin: DEFAULT_DICE_SKIN,
 
       setBoardTheme: (id) => set({ boardTheme: id }),
       setCustomBoard: (colors) => set({ customBoard: colors }),
@@ -66,6 +76,7 @@ export const useSettings = create<SettingsState>()(
         set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setFocusMode: (value) => set({ focusMode: value }),
       toggleFocusMode: () => set((s) => ({ focusMode: !s.focusMode })),
+      setDiceSkin: (id) => set({ diceSkin: resolveDiceSkin(id) }),
     }),
     {
       name: "chessverse-settings",
@@ -82,7 +93,27 @@ export const useSettings = create<SettingsState>()(
         evaluationBarEnabled: s.evaluationBarEnabled,
         sidebarCollapsed: s.sidebarCollapsed,
         focusMode: s.focusMode,
+        diceSkin: s.diceSkin,
       }),
     },
   ),
 );
+
+/** `useSyncExternalStore` needs a stable subscribe; this only answers hydration. */
+const subscribeNever = () => () => {};
+const hydratedOnClient = () => true;
+const hydratedOnServer = () => false;
+
+/**
+ * True after hydration. The server snapshot is `false` and the client
+ * snapshot is `true`, so components reading persisted presentation fields
+ * (like the dice skin) can fall back to the default on the server and first
+ * hydration render without a mismatch.
+ */
+export function useSettingsHydrated(): boolean {
+  return useSyncExternalStore(
+    subscribeNever,
+    hydratedOnClient,
+    hydratedOnServer,
+  );
+}

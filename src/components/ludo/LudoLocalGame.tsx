@@ -14,6 +14,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { DiceSkinPicker } from "@/components/ludo/DiceSkinPicker";
 import { LudoBoard } from "@/components/ludo/LudoBoard";
 import { LudoAvatar, LudoPlayers } from "@/components/ludo/LudoPlayers";
 import { LudoResultCard } from "@/components/ludo/LudoResultCard";
@@ -438,6 +439,13 @@ export function LudoLocalGame() {
                 </p>
               </div>
 
+              <div className="mt-5 space-y-2">
+                <h2 className="text-sm font-semibold tracking-tight">
+                  Dice skin
+                </h2>
+                <DiceSkinPicker />
+              </div>
+
               <div className="mt-5 flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
                   <span className="font-medium text-foreground">
@@ -515,8 +523,12 @@ export function LudoLocalGame() {
     : `${state.players.length} players · ${state.players.filter((player) => player.isBot).length} bot${state.players.filter((player) => player.isBot).length === 1 ? "" : "s"} on ${LEVEL_LABELS[config.level]}.`;
 
   return (
-    <PageContainer size="wide" flushTop className="page-enter">
-      <div className="flex flex-wrap items-center justify-between gap-2 py-4 lg:py-5">
+    <PageContainer
+      size="wide"
+      flushTop
+      className="page-enter px-2.5 pb-4 sm:px-4 lg:px-8 lg:pb-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 lg:py-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h1 className="text-lg font-semibold tracking-tight">Local table</h1>
           <Badge variant="outline" className="gap-1">
@@ -575,24 +587,14 @@ export function LudoLocalGame() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <section className="flex min-w-0 flex-col gap-3">
-          <LudoPlayers
-            state={state}
-            tags={{
-              red: (
-                <span className="rounded-full border border-border bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                  You
-                </span>
-              ),
-            }}
-          />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="flex min-w-0 flex-col">
           <div
-            className="board-fit flex flex-col gap-3"
+            className="board-fit"
             style={
               {
-                "--board-reserve": "28rem",
-                "--board-max": "44rem",
+                "--board-reserve": "14.6rem",
+                "--board-max": "50rem",
               } as React.CSSProperties
             }
           >
@@ -610,59 +612,84 @@ export function LudoLocalGame() {
                     : undefined,
               }}
             />
-            {finished ? (
-              <LudoResultCard
-                state={state}
-                description={
-                  passAndPlay
-                    ? `${winnerPlayer?.name ?? "The winner"} brought all four tokens home first in this pass-and-play game.`
-                    : `${winnerPlayer?.name ?? "The winner"} brought all four tokens home first after ${state.rolls} rolls.`
-                }
-                actions={
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={startGame}
-                    >
-                      <RotateCcw className="size-3.5" aria-hidden="true" />
-                      Rematch
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={leaveGame}
-                    >
-                      <SlidersHorizontal
-                        className="size-3.5"
-                        aria-hidden="true"
-                      />
-                      Change setup
-                    </Button>
-                  </>
-                }
-              />
-            ) : (
-              <LudoTurnCard
-                state={state}
-                legalMoves={humanTurn ? legalMoves : []}
-                canAct={humanTurn}
-                waitingLabel={
-                  botThinking && activePlayer
-                    ? `${activePlayer.name} is playing…`
-                    : undefined
-                }
-                onMove={handleMove}
-                note={turnNote}
-              />
-            )}
           </div>
         </section>
 
         <aside className="flex min-h-0 flex-col gap-3 lg:sticky lg:top-[calc(4.75rem-var(--focus-shift,0px))] lg:max-h-[calc(100dvh-9.375rem+var(--focus-shift,0px))] lg:self-start lg:overflow-y-auto">
+          {finished ? (
+            <LudoResultCard
+              state={state}
+              description={
+                passAndPlay
+                  ? `${winnerPlayer?.name ?? "The winner"} brought all four tokens home first in this pass-and-play game.`
+                  : `${winnerPlayer?.name ?? "The winner"} brought all four tokens home first after ${state.rolls} rolls.`
+              }
+              actions={
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={startGame}
+                  >
+                    <RotateCcw className="size-3.5" aria-hidden="true" />
+                    Rematch
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={leaveGame}
+                  >
+                    <SlidersHorizontal
+                      className="size-3.5"
+                      aria-hidden="true"
+                    />
+                    Change setup
+                  </Button>
+                </>
+              }
+            />
+          ) : (
+            <LudoTurnCard
+              state={state}
+              legalMoves={humanTurn ? legalMoves : []}
+              canAct={humanTurn}
+              waitingLabel={
+                botThinking && activePlayer
+                  ? `${activePlayer.name} is playing…`
+                  : undefined
+              }
+              onMove={handleMove}
+              note={turnNote}
+            />
+          )}
+
+          <section className="panel rounded-xl p-3" aria-label="Players">
+            <h2 className="text-sm font-semibold tracking-tight">Players</h2>
+            <LudoPlayers
+              state={state}
+              layout="stack"
+              className="mt-2"
+              tags={{
+                red: (
+                  <span className="rounded-full border border-border bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    You
+                  </span>
+                ),
+              }}
+            />
+          </section>
+
+          <section className="panel rounded-xl p-3" aria-label="Dice skin">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold tracking-tight">
+              <Dices className="size-4 text-primary" aria-hidden="true" />
+              Dice skin
+            </h2>
+            <DiceSkinPicker variant="compact" className="mt-2" />
+          </section>
+
           <section className="panel rounded-xl p-3.5" aria-label="Table summary">
             <h2 className="text-sm font-semibold tracking-tight">Table</h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">

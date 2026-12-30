@@ -18,10 +18,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { getGameStatus } from "@/lib/chess/game";
 import { getMaterialSummary } from "@/lib/chess/material";
 import { analysisGameHref } from "@/lib/analysis/links";
-import { selectFen, useGame } from "@/stores/game-store";
+import { selectFen, selectStatus, useGame } from "@/stores/game-store";
 import { useSettings } from "@/stores/settings-store";
 
 export interface GameReplayProps {
@@ -78,16 +77,7 @@ export function GameReplay({ gameId, sans, startFen, meta, pgn }: GameReplayProp
     }
   }, [sans, startFen, meta, loadGame, error]);
 
-  const position = useMemo(() => {
-    try {
-      return new Chess(fen);
-    } catch {
-      // A malformed stored FEN must not crash the page; fall back to the
-      // standard position and let the error state below explain itself.
-      return new Chess();
-    }
-  }, [fen]);
-  const status = useMemo(() => getGameStatus(position), [position]);
+  const status = useGame(selectStatus);
   const material = useMemo(() => getMaterialSummary(fen), [fen]);
 
   const downloadPgn = useCallback(() => {

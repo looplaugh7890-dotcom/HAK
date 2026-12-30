@@ -893,3 +893,52 @@ same reason. `docs/CLASSIFICATION.md` is the contract for the labels.
 - `npx tsc --noEmit`, `npm run lint`, `npm test` (176/176, 45 suites) and `npm run build` pass.
 - Browser-verified on `/ludo/play` (local table, 2 and 4 players): computed die background/pips are the new palette, idle wiggle then roll animation names, pip faces visibly shuffle during a roll, `window.__played` records `/sounds/dice.wav` on both the human roll and a bot roll, `/sounds/dice.wav` serves 200 `audio/wav` (37,970 bytes), computed animation names for frame sheen, active yard, star twinkle, capture/home fx, confetti, trophy and dock pop/glow; yard labels do not overlap tokens, no horizontal overflow, no console errors. Live-room sound wiring uses the same `useLudoSounds` hook over the socket-driven `room.state` and was verified by code review and the pure cue tests (live audio output is browser-policy dependent and not asserted headless).
 - Known limits: sounds depend on the browser allowing playback after the first user gesture (same as chess); confetti/fx celebrate what the state reports (no extra particle system); the dice file adds ~38 KB to the public assets.
+
+## D25 - Ludo dice skins, always-visible roll results, bigger board, touch polish and a softer die sound
+
+### Dice skins
+
+- `src/lib/ludo/diceSkins.ts` defines six selectable die skins - `golden` (default), `ivory`, `ruby`, `sapphire`, `emerald` and `obsidian` - each with a name, description and CSS custom properties (`--die-*`). `Dice` renders the skin through those variables, so the dock die, the TurnCard result die and every picker preview stay visually identical.
+- `settings-store` persists `diceSkin` inside the existing `chessverse-settings` blob (still hydration-safe: unknown/malformed stored values fall back to `golden` through `resolveDiceSkin`). `DiceSkinPicker` is a reusable radio group (`role="radiogroup"`, each option `role="radio"` with `aria-checked`) used in three places: the local table rail (`variant="compact"`), the live-room rail, and a new "Ludo dice" card in `/settings`. Selecting a skin updates all dice immediately and persists for this device.
+
+### Roll stays visible without leaking to the wrong player
+
+- `src/lib/ludo/roll.ts` derives roll presentation purely from `LudoState`: `rollPresentation(state)` returns the rolled value, the colour who rolled it, the outcome (`move`, `no-moves`, `forfeit`), whether the number is shown in the board dock (`phase === "move"`), whether the player rolls again, and a note for pass/forfeit; `dockDiceValue(state)` returns the face only when the active dock owns it (move phase) and `null` otherwise.
+- `LudoTurnCard` shows the result whenever the last action was a roll and the game is not finished, including no-legal-move passes and third-six forfeits, and also while a move is pending. `LudoBoard`'s dock shows the rolled face only during `phase === "move"`; after a pass or forfeit the dock is blank for the next player, so a 3 never appears on the opponent's die. Results show in the rail on desktop and directly below the board on phones.
+
+### Board size, layout and touch
+
+- Local and live-room playing views put the board alone in the main column and move everything else to the rail: TurnCard/ResultCard first, then Players/Seats, Dice skin, Table/Voice, Activity/Chat. The Ludo `.board-fit` reserve dropped from `28rem` (D23) to `14.6rem` with `--board-max: 50rem`, and playing/finished rooms use the same values; the waiting-room preview uses `16.5rem`/`46rem` to leave space for its "Get the table ready" card. On a 1440x900 desktop the board grew from 602 px to a measured 642 px (no page scroll), and 768 px at 1920x1080/focus mode; at 1366x768 it is 510 px, also without scroll. On phones the PageContainer (`px-2.5`) and frame padding keep the inner board edge-to-edge at 358 px at 390 px viewport - matching the chess board (356 px at the same viewport).
+- Touch playability: the whole active roll dock is a single `<button aria-label="Roll the die">`, legal tokens get an expanded pseudo-element hit area without changing visuals, legal-move chips are at least 40 px tall with `touch-action: manipulation`, and the new skin options are included in the `prefers-reduced-motion` block.
+
+### Warmer dice sound
+
+- `scripts/generate-sounds.mjs` `makeDice()` is now a warm wooden/felt tumble: a low-passed felt-noise roll bed under seven soft band-passed knocks (about 820-1240 Hz friction over 152-226 Hz low thumps with 4 ms attacks), finished with a 2.2 kHz low-pass. The dice validation now insists on 5-8 onsets, 380-460 ms, a dominant frequency of 110-1500 Hz and no more than 16% of energy above 2.2 kHz. Regenerated `public/sounds/dice.wav` is 38,852 bytes (under the 40 KB cap), 440 ms, 7 detected onsets and a 137 Hz dominant frequency.
+
+### Verification
+
+- Added `tests/ludo-dice-roll.test.ts` (7 tests: skin resolution/fallback, idle/move/finished presentation, no-move pass keeps the number but not in the next dock, no-move six rolls again, third-six forfeit still shows the 6). `npx tsc --noEmit`, `npm run lint`, `npm test` (187/187, 49 suites) and `npm run build` pass.
+- Browser-verified on `/ludo/play` at 1440x900, 1920x1080, 1366x768, 390x844 and 360x740 (normal and focus mode): computed layout/board sizes above, no horizontal overflow and no console errors; rolling at 1440 showed "Amber Bot rolled 1 - No legal move - turn passes." in the TurnCard with the die, a blank next-player dock, and a 6 move showing "Die showing 6" in the dock; selecting Ruby/emerald persisted `diceSkin` and recoloured dock and result dice; `/settings` lists all six skins and persists the choice. Live rooms were verified end-to-end against the real Socket.IO server: lobby create -> waiting room -> add bot -> Start game -> roll, with the board/TurnCard/dice-skin rail in both desktop and 390 px mobile layouts. `public/sounds/dice.wav` verification passes inside `node scripts/generate-sounds.mjs`.
+
+## D26 - Chess check-highlight fix, real draw rules, and eight piece sets with live preview
+
+### No phantom check highlight
+
+- Root cause: `selectStatus` in `src/stores/game-store.ts` cached status by `${startFen}#${viewPly}`. A different line reaching the same ply inherited the earlier line's status, including `checkSquare`, so a king square stayed red after branching or starting a new game at the same ply count. The cache key is now the full replayed SAN line (`${startFen}#${line}`), and status is computed by replaying the line from the start (`positionAfterHistory`).
+- `positionAfterHistory(startFen, sans)` in `src/lib/chess/game.ts` builds the position by moving through SAN history, which also gives chess.js the move history required by history-dependent rules. `selectStatus` uses it; `/play` derives its position from replayed history (not a bare `new Chess(fen)`); `GameReplay` now reads the store's `selectStatus`; `ChessboardPanel` combines `storeStatus.isGameOver || chess.isGameOver()` so full-history draws end the board even though the local position-only instance cannot see them.
+
+### Threefold repetition, stalemate, insufficient material and 50-move draws
+
+- With history preserved, `getGameStatus` now reports `Draw by threefold repetition`, `Stalemate`, `Draw by insufficient material` and `Draw by fifty-move rule` (in addition to existing checkmate) with result `1/2-1/2`, and both local and multiplayer paths share the same `getGameStatus` logic. Multiplayer already rebuilt positions by replaying stored SANs on the server.
+- Added `tests/chess-rules.test.ts` (6 tests): threefold repetition detected only with replayed history, stalemate and insufficient material, 50-move rule, checkmate result/check square, and a regression test asserting that a quiet line at the same ply count as a checking line has `checkSquare === null`.
+
+### Eight original piece sets across four silhouette families
+
+- `src/components/chess/pieces/geometry.tsx` now contains four original 45x45 SVG families - `classic` (balanced house shapes), `staunton` (carved wooden tournament profile), `neo` (bold flat silhouettes in the chess.com mould) and `tournament` (crisp outlined pieces in the lichess mould) - each with pawn, knight, bishop, rook, queen and king. No third-party Cburnett/CBY-SA artwork is bundled; everything remains original to this repo.
+- `src/lib/chess/piece-sets.ts` combines the families with palettes and line treatments into eight sets: Classic, Staunton, Neo, Tournament, Alpha, Modern, Minimal and the new Royal (cream and gilded violet). `renderPiece` now takes a family and stroke/detail line widths so dark and light pieces can have different detail colours.
+- `/board-studio` replaced the Preview/Apply workflow with clickable `PieceSetCard` buttons in a 1/2/4-column responsive grid. Each card renders all 12 real white and black pieces for that set (6x2 preview grid) and applies the set immediately on click with `aria-pressed` state and a toast; the separate preview state/buttons were removed. The same set data drives play, promotion dialog and settings.
+
+### Verification
+
+- `npx tsc --noEmit`, `npm run lint`, `npm test` (187/187, 49 suites) and `npm run build` pass.
+- Browser-verified on `/play`: 1. e4 f6 2. Qh5+ highlights e8 with `var(--board-check)` and shows "Check"; after starting a new game and playing 1. e4 e5 2. Nf3 (same ply count) e8 has no check overlay and no check text; a full threefold sequence (Nf3 Nf6 Ng1 Ng8 repeated) shows "Draw - Draw by threefold repetition". On `/board-studio` all 8 piece cards render 12 pieces, clicking Neo sets `aria-pressed`, updates `chessverse-settings` (`pieceSet: "neo"`) and shows the applied toast; inspected screenshots confirm the four families are visually distinct. No console errors in any run.
