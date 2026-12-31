@@ -19,6 +19,13 @@
  * ordering comparisons stay correct across mates. Loss is always measured
  * from the *mover's* perspective inside this module.
  *
+ * Version 3 classifies by **win-probability loss** rather than raw
+ * centipawn loss (see `winProbability`). Raw centipawn loss over-punishes
+ * positions that are already decided: dropping from +9 to +3 is a large
+ * centipawn drop but only a small change in winning chances, while a 150cp
+ * slip from +0.2 to −1.3 is a much bigger one. Centipawn loss is still
+ * returned for display and the accuracy estimate.
+ *
  * Algorithm version is exported as `CLASSIFICATION_VERSION` and stored with
  * every analysis so a record can be re-analysed when the rules change.
  */
@@ -44,53 +51,73 @@ export type MoveClassification = (typeof MOVE_CLASSIFICATIONS)[number];
  * rule changes; stored with each analysis so old records stay interpretable
  * and can be re-analysed deliberately rather than silently re-graded.
  */
-export const CLASSIFICATION_VERSION = 2;
+export const CLASSIFICATION_VERSION = 3;
 
 /**
- * All configurable thresholds in one object (centipawns, mover perspective
- * where the rule reads from one side's point of view).
+ * Logistic slope mapping centipawns to winning probability.
  *
- * `loss` — how much worse than the position already was a move may be.
- * `brilliant` — the rarest grade: engine's top move, unique, objectively
- *   sound, and backed by a real sacrifice or a transformative evaluation jump.
- * `great` — engine's top move with meaningful evidence: a save, a smaller
- *   sacrifice, or a clear evaluation gain.
+ * `win% = 100 / (1 + exp(-k · cp))`
+ *
+ * With `k = 0.00368208`, +100cp is ≈ 59.1%, +300cp ≈ 75.1%, +500cp ≈ 86.3%
+ * and −100cp ≈ 40.9%. The curve saturates at both ends, so a 200cp drop while
+ * already +9 is far less serious than a 200cp drop around equality — which is
+ * how a player actually experiences the position.
+ */
+export const WIN_PROBABILITY_K = 0.00368208;
+
+/**
+ * Win probability (0–100) for the side to move at a mover-perspective
+ * centipawn evaluation. Mate scores mapped near ±10000 saturate cleanly.
+ */
+export function winProbability(cp: number): number {
+  const x = Math.max(-60, Math.min(60, WIN_PROBABILITY_K * cp));
+  return 100 / (1 + Math.exp(-x));
+}
+
+/**
+ * All configurable thresholds in one object. Classification thresholds are in
+ * **win-probability percentage points** from the mover's perspective; the
+ * sacrifice / evaluation guards remain in centipawns because they describe
+ * concrete material or a bound on the resulting position.
+ *
+ * `winLoss` — how many percentage points of winning chances a move may give
+ *   away and still receive each grade.
+ * `brilliant` — the rarest grade: engine's top move, unique, sound, and
+ *   backed by a real measurable material sacrifice.
+ * `great` — engine's top move with meaningful evidence: a smaller sacrifice
+ *   or a genuine turnaround from a worse position, still uniquely best.
  */
 export const CLASSIFICATION_THRESHOLDS = {
-  /** Loss (mover's perspective) that still counts as … */
-  loss: {
+  /** Win-probability loss (mover's perspective, percentage points). */
+  winLoss: {
     /** … an excellent move. */
-    excellent: 20,
+    excellent: 2,
     /** … a good move. */
-    good: 50,
+    good: 5,
     /** … an inaccuracy. */
-    inaccuracy: 100,
+    inaccuracy: 10,
     /** … a mistake; anything worse is a blunder. */
-    mistake: 250,
+    mistake: 20,
   },
   brilliant: {
-    /** Maximum mover-perspective loss allowed (guards against search drift). */
-    maxLoss: 25,
+    /** Maximum win-probability loss allowed (guards against search drift). */
+    maxWinLoss: 2,
     /** Minimum gap between best and second-best line (uniqueness of the idea). */
-    minMargin: 60,
-    /** Minimum material given up by the move, centipawns, for the sacrifice path. */
+    minMargin: 150,
+    /** Minimum material given up by the move, centipawns. */
     minSacrifice: 200,
-    /** Minimum evaluation gain for the quiet (non-capture) path. */
-    minGain: 150,
     /** The position must remain at least this good for the mover after the move. */
     minEvalAfter: -200,
   },
   great: {
-    maxLoss: 30,
-    minMargin: 40,
+    maxWinLoss: 2.5,
+    minMargin: 100,
     /** Minimum material given up for the sacrifice path. */
     minSacrifice: 100,
-    /** Minimum evaluation gain for the quiet path. */
-    minGain: 100,
-    /** Save path: the position was at most this bad for the mover before… */
-    saveBefore: -150,
-    /** …and is at least this good for the mover after the move. */
-    saveAfter: -50,
+    /** Save path: the mover's winning chances before the move are at most this… */
+    saveBeforeWin: 40,
+    /** …and after the move are at least this. */
+    saveAfterWin: 45,
   },
 } as const;
 
@@ -133,11 +160,17 @@ export interface MoveContext {
 export interface MoveJudgement {
   classification: MoveClassification;
   /**
-   * How much worse the move was than the position already was, from the
-   * mover's point of view. Clamped at 0: a "loss" below zero is search
-   * noise between two different positions, not a gain we can bank.
+   * Raw centipawn loss from the mover's point of view (clamped at 0). Kept
+   * for display and the accuracy estimate; classification decisions use
+   * `winPercentLoss` instead.
    */
   centipawnLoss: number;
+  /**
+   * How many percentage points of winning chances the move gave away, from
+   * the mover's point of view (clamped at 0). This is what the v3 label
+   * thresholds read.
+   */
+  winPercentLoss: number;
   /** Change in the White-perspective evaluation caused by the move. */
   swingCp: number;
 }
@@ -166,6 +199,22 @@ export function centipawnLoss(
   return raw > 0 ? raw : 0;
 }
 
+/**
+ * Loss of the player who just moved, in win-probability percentage points.
+ * Clamped at 0 for the same reason as `centipawnLoss`: two different searches
+ * can disagree by a little noise, and noise never counts as a gain.
+ */
+export function winProbabilityLoss(
+  color: "w" | "b",
+  evalBeforeCp: number,
+  evalAfterCp: number,
+): number {
+  const before = winProbability(moverEval(color, evalBeforeCp));
+  const after = winProbability(moverEval(color, evalAfterCp));
+  const diff = before - after;
+  return diff > 0 ? diff : 0;
+}
+
 /** Classify one move from real search output. */
 export function classifyMove(context: MoveContext): MoveJudgement {
   const loss = centipawnLoss(
@@ -173,18 +222,28 @@ export function classifyMove(context: MoveContext): MoveJudgement {
     context.evalBeforeCp,
     context.evalAfterCp,
   );
+  const winLoss = winProbabilityLoss(
+    context.color,
+    context.evalBeforeCp,
+    context.evalAfterCp,
+  );
   const swingCp = context.evalAfterCp - context.evalBeforeCp;
 
-  const classification = decide(context, loss);
+  const classification = decide(context, winLoss);
 
-  return { classification, centipawnLoss: loss, swingCp };
+  return {
+    classification,
+    centipawnLoss: loss,
+    winPercentLoss: winLoss,
+    swingCp,
+  };
 }
 
-/** Evidence that satisfied a brilliant/great rule — surfaced for the UI. */
-type Evidence = "sacrifice" | "quiet" | "save";
+/** Evidence that satisfied a brilliant/great rule. */
+type Evidence = "sacrifice" | "save";
 
-function decide(context: MoveContext, loss: number): MoveClassification {
-  const { loss: losses, brilliant, great } = CLASSIFICATION_THRESHOLDS;
+function decide(context: MoveContext, winLoss: number): MoveClassification {
+  const { winLoss: losses, brilliant, great } = CLASSIFICATION_THRESHOLDS;
 
   // A player with only one legal move cannot be blamed for it — and can
   // never be praised for brilliance either: there was no choice to find.
@@ -201,52 +260,51 @@ function decide(context: MoveContext, loss: number): MoveClassification {
   if (isBest) {
     const evalBefore = moverEval(context.color, context.evalBeforeCp);
     const evalAfter = moverEval(context.color, context.evalAfterCp);
-    const gain = evalAfter - evalBefore;
+    const winBefore = winProbability(evalBefore);
+    const winAfter = winProbability(evalAfter);
     const sacrifice = context.sacrificeCp ?? 0;
-    const isCapture = context.playedSan.includes("x");
 
     // Uniqueness: how much better the best line is than the runner-up,
     // from the mover's point of view. Only measurable with MultiPV data.
     const margin =
       context.secondEvalCp !== undefined
-        ? evalBefore - moverEval(context.color, context.secondEvalCp)
+        ? Math.max(
+            0,
+            evalBefore - moverEval(context.color, context.secondEvalCp),
+          )
         : undefined;
 
-    const evidence = (requirement: {
-      maxLoss: number;
-      minMargin: number;
-      minSacrifice: number;
-      minGain: number;
-    }): Evidence | null => {
-      // Guards first: comparable search quality, an idea nobody else found,
-      // and no measurable loss.
-      if (loss > requirement.maxLoss) return null;
-      if (margin === undefined || margin < requirement.minMargin) return null;
-      if (sacrifice >= requirement.minSacrifice) return "sacrifice";
-      if (!isCapture && gain >= requirement.minGain) return "quiet";
-      return null;
-    };
+    const uniqueAtLeast = (minimum: number) =>
+      margin !== undefined && margin >= minimum;
 
     // --- Brilliant (!!) ---------------------------------------------------
-    // Sound sacrifice, or a quiet transformative jump — but only while the
-    // resulting position stays objectively playable for the mover.
-    if (evalAfter >= brilliant.minEvalAfter) {
-      const found = evidence(brilliant);
-      if (found) return "brilliant";
+    // Only a real, measurable sacrifice that the engine uniquely endorses
+    // and that leaves the mover objectively sound. Quiet-position evaluation
+    // "gains" are search noise between two different positions, so they are
+    // deliberately not a path to brilliant (v2's quiet-gain rule produced
+    // false brilliants on ordinary moves).
+    if (
+      winLoss <= brilliant.maxWinLoss &&
+      uniqueAtLeast(brilliant.minMargin) &&
+      sacrifice >= brilliant.minSacrifice &&
+      evalAfter >= brilliant.minEvalAfter
+    ) {
+      return "brilliant";
     }
 
     // --- Great (!) --------------------------------------------------------
-    // Same engine agreement and uniqueness, lighter evidence: a smaller
-    // sacrifice, a clear gain, or rescuing a clearly worse position.
+    // Same engine agreement and stronger uniqueness than v2, lighter
+    // evidence: a smaller sacrifice, or rescuing a clearly worse position
+    // into at least an equal fight. No evaluation-gain heuristic is used.
     const save =
-      evalBefore <= great.saveBefore && evalAfter >= great.saveAfter;
-    const foundGreat = evidence(great);
-    if (foundGreat) return "great";
+      winBefore <= great.saveBeforeWin && winAfter >= great.saveAfterWin;
+    const evidence: Evidence | null =
+      sacrifice >= great.minSacrifice ? "sacrifice" : save ? "save" : null;
+
     if (
-      save &&
-      loss <= great.maxLoss &&
-      margin !== undefined &&
-      margin >= great.minMargin
+      winLoss <= great.maxWinLoss &&
+      uniqueAtLeast(great.minMargin) &&
+      evidence !== null
     ) {
       return "great";
     }
@@ -255,10 +313,10 @@ function decide(context: MoveContext, loss: number): MoveClassification {
   // The engine's first choice, played.
   if (isBest) return "best";
 
-  if (loss <= losses.excellent) return "excellent";
-  if (loss <= losses.good) return "good";
-  if (loss <= losses.inaccuracy) return "inaccuracy";
-  if (loss <= losses.mistake) return "mistake";
+  if (winLoss <= losses.excellent) return "excellent";
+  if (winLoss <= losses.good) return "good";
+  if (winLoss <= losses.inaccuracy) return "inaccuracy";
+  if (winLoss <= losses.mistake) return "mistake";
   return "blunder";
 }
 

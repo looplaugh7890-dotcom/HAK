@@ -185,6 +185,22 @@
   --checkers-board-ink: #2d2114;
   --checkers-frame-a: #7a4a2c;
   --checkers-frame-b: #3c2111;
+
+  /* UNO table: four card colours on a deep felt (D28) */
+  --uno-red: #e5433e;
+  --uno-red-deep: #98201d;
+  --uno-yellow: #f6c331;
+  --uno-yellow-deep: #a87709;
+  --uno-green: #35a852;
+  --uno-green-deep: #136f32;
+  --uno-blue: #2f8ee8;
+  --uno-blue-deep: #174e9c;
+  --uno-card-paper: #fbf7ee;
+  --uno-card-ink: #1b1a17;
+  --uno-card-back-a: #24211e;
+  --uno-card-back-b: #121110;
+  --uno-felt-a: #16453b;
+  --uno-felt-b: #081a18;
 }
 
 /*
@@ -278,6 +294,22 @@
   --checkers-board-ink: #2b1d10;
   --checkers-frame-a: #8a5634;
   --checkers-frame-b: #472815;
+
+  /* UNO table under the porcelain light theme: vivid card colours */
+  --uno-red: #dc3833;
+  --uno-red-deep: #941a17;
+  --uno-yellow: #f2b81f;
+  --uno-yellow-deep: #9f6c00;
+  --uno-green: #23a04a;
+  --uno-green-deep: #0d6a2c;
+  --uno-blue: #2182e0;
+  --uno-blue-deep: #0f4a99;
+  --uno-card-paper: #fffdf8;
+  --uno-card-ink: #1b1a17;
+  --uno-card-back-a: #2a2622;
+  --uno-card-back-b: #151311;
+  --uno-felt-a: #1c5346;
+  --uno-felt-b: #0b2420;
 }
 
 .dark {
@@ -2201,7 +2233,1235 @@
     }
   }
 
-  /* Splash screen ambient wash: chess emerald + the Ludo corners + Checkers. */
+  /* ---------------------------------------------------------------------
+   * UNO table (D28)
+   * ------------------------------------------------------------------
+   * Colour contract: any element with `data-uno-color` resolves
+   * `--uno-fill`, `--uno-deep`, `--uno-on` and `--uno-glyph`, so cards,
+   * avatars, seats, felt chips and colour choices draw from one palette.
+   */
+  [data-uno-color="red"] {
+    --uno-fill: var(--uno-red);
+    --uno-deep: var(--uno-red-deep);
+    --uno-on: #fff6f2;
+    --uno-glyph: var(--uno-red);
+  }
+  [data-uno-color="yellow"] {
+    --uno-fill: var(--uno-yellow);
+    --uno-deep: var(--uno-yellow-deep);
+    --uno-on: #2c1e00;
+    --uno-glyph: var(--uno-yellow-deep);
+  }
+  [data-uno-color="green"] {
+    --uno-fill: var(--uno-green);
+    --uno-deep: var(--uno-green-deep);
+    --uno-on: #f2fff5;
+    --uno-glyph: var(--uno-green);
+  }
+  [data-uno-color="blue"] {
+    --uno-fill: var(--uno-blue);
+    --uno-deep: var(--uno-blue-deep);
+    --uno-on: #f2f8ff;
+    --uno-glyph: var(--uno-blue);
+  }
+
+  /* Cards: the outer element is an inline-size container so every glyph,
+     corner index and radius scales in `cqw` from the card's own width. */
+  .uno-card {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: 4.3rem;
+    aspect-ratio: 5 / 7;
+    container-type: inline-size;
+    line-height: 1;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .uno-card-xs {
+    width: 2rem;
+  }
+  .uno-card-sm {
+    width: 2.5rem;
+  }
+  .uno-card-md {
+    width: 4.3rem;
+  }
+  .uno-card-lg {
+    width: 5.6rem;
+  }
+  .uno-card-face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    padding: 4.5cqw;
+    border-radius: 14cqw;
+    background: var(--uno-card-paper);
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.32),
+      0 1.2cqw 3cqw rgb(0 0 0 / 0.38),
+      inset 0 0 0 1.5cqw rgb(255 255 255 / 0.55);
+    transition:
+      transform 170ms ease,
+      box-shadow 180ms ease,
+      filter 180ms ease,
+      opacity 180ms ease;
+  }
+  .uno-card-panel {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 9cqw;
+    background:
+      radial-gradient(
+        120% 90% at 30% 16%,
+        color-mix(in srgb, var(--uno-fill, #888) 72%, white),
+        transparent 58%
+      ),
+      linear-gradient(
+        155deg,
+        var(--uno-fill, #888) 0%,
+        var(--uno-deep, #333) 100%
+      );
+  }
+  .uno-card-corner {
+    position: absolute;
+    z-index: 2;
+    font-size: 16.5cqw;
+    font-weight: 900;
+    letter-spacing: -0.06em;
+    line-height: 1;
+    color: var(--uno-on, #fff);
+    text-shadow: 0 0.8cqw 1.2cqw rgb(0 0 0 / 0.38);
+  }
+  .uno-card-corner-tl {
+    top: 4cqw;
+    left: 8cqw;
+  }
+  .uno-card-corner-br {
+    right: 8cqw;
+    bottom: 4cqw;
+    transform: rotate(180deg);
+  }
+  .uno-card-oval {
+    position: absolute;
+    width: 76cqw;
+    height: 76cqw;
+    border-radius: 999px;
+    background: var(--uno-card-paper);
+    transform: rotate(-24deg);
+    box-shadow:
+      0 0 0 1.6cqw rgb(255 255 255 / 0.55),
+      0 1cqw 2.4cqw rgb(0 0 0 / 0.24) inset;
+  }
+  .uno-card-center {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    color: var(--uno-glyph, var(--uno-fill, var(--uno-card-ink)));
+  }
+  .uno-card-glyph {
+    font-size: 42cqw;
+    font-weight: 900;
+    letter-spacing: -0.07em;
+    line-height: 0.92;
+  }
+  .uno-card-icon {
+    width: 34cqw;
+    height: 34cqw;
+    filter: drop-shadow(0 0.8cqw 0.8cqw rgb(0 0 0 / 0.18));
+  }
+  .uno-card.is-wild .uno-card-panel {
+    background:
+      radial-gradient(
+        110% 80% at 28% 14%,
+        rgb(255 255 255 / 0.16),
+        transparent 58%
+      ),
+      linear-gradient(155deg, #2c2925 0%, #141210 100%);
+  }
+  .uno-card.is-wild .uno-card-oval {
+    background: conic-gradient(
+      from 45deg at 50% 50%,
+      var(--uno-yellow) 0 25%,
+      var(--uno-blue) 0 50%,
+      var(--uno-green) 0 75%,
+      var(--uno-red) 0
+    );
+    box-shadow:
+      0 0 0 1.6cqw rgb(255 255 255 / 0.72),
+      0 0 0 3cqw rgb(0 0 0 / 0.35);
+  }
+  .uno-card.is-wild .uno-card-center {
+    color: #fff;
+    filter: drop-shadow(0 1.4cqw 1.4cqw rgb(0 0 0 / 0.62));
+  }
+  .uno-card.is-wild .uno-card-corner {
+    color: #fff;
+  }
+  .uno-card.is-playable .uno-card-face {
+    box-shadow:
+      0 0 0 2px #ffd24a,
+      0 0 0 5px rgb(255 210 74 / 0.22),
+      0 0 22px rgb(255 205 60 / 0.55),
+      0 1.4cqw 3cqw rgb(0 0 0 / 0.4);
+  }
+  .uno-card.is-selected .uno-card-face {
+    transform: translateY(-12%);
+  }
+  .uno-card.is-dimmed .uno-card-face {
+    filter: saturate(0.5) brightness(0.74);
+    opacity: 0.66;
+  }
+  .uno-card.is-back .uno-card-face {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .uno-card-back {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 14cqw;
+    background:
+      radial-gradient(
+        110% 80% at 30% 18%,
+        rgb(255 255 255 / 0.16),
+        transparent 55%
+      ),
+      linear-gradient(150deg, var(--uno-card-back-a), var(--uno-card-back-b));
+    box-shadow:
+      inset 0 0 0 2cqw rgb(255 255 255 / 0.1),
+      0 0 0 1px rgb(0 0 0 / 0.6),
+      0 1.4cqw 3cqw rgb(0 0 0 / 0.4);
+  }
+  .uno-card-back-oval {
+    position: absolute;
+    width: 50cqw;
+    height: 78cqw;
+    border-radius: 999px;
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--uno-red) 86%, white),
+      var(--uno-red-deep)
+    );
+    transform: rotate(-24deg);
+    box-shadow:
+      0 0 0 2.4cqw rgb(255 255 255 / 0.16),
+      inset 0 1cqw 3cqw rgb(0 0 0 / 0.28);
+  }
+  .uno-card-back-logo {
+    position: relative;
+    z-index: 1;
+    font-size: 23cqw;
+    font-style: italic;
+    font-weight: 900;
+    letter-spacing: -0.06em;
+    color: #fff;
+    transform: rotate(-24deg);
+    text-shadow: 0 1.4cqw 0 rgb(0 0 0 / 0.4);
+  }
+
+  /* Avatars and seat cards (shared by all UNO screens). */
+  .uno-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 999px;
+    color: var(--uno-on, #fff);
+    background: radial-gradient(
+      circle at 30% 24%,
+      color-mix(in srgb, var(--uno-fill, #888) 66%, white),
+      var(--uno-fill, #888) 54%,
+      var(--uno-deep, #333)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 0 0 1px rgb(0 0 0 / 0.35),
+      0 3px 8px rgb(0 0 0 / 0.34);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .uno-avatar-sm {
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.68rem;
+  }
+  .uno-seat {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    border-radius: 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    padding: 0.5rem 0.65rem;
+    transition:
+      border-color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease,
+      opacity 200ms ease;
+  }
+  .uno-seat.is-active {
+    border-color: color-mix(in srgb, var(--uno-fill, #888) 62%, var(--border));
+    background: color-mix(in srgb, var(--uno-fill, #888) 10%, var(--surface));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--uno-fill, #888) 32%, transparent),
+      0 12px 26px -20px color-mix(in srgb, var(--uno-fill, #888) 85%, transparent);
+  }
+  .uno-seat.is-out {
+    opacity: 0.62;
+  }
+  .uno-color-dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 0.58rem;
+    height: 0.58rem;
+    border-radius: 999px;
+    background: var(--uno-fill, var(--muted-foreground));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--uno-on, #fff) 45%, transparent),
+      0 0 7px color-mix(in srgb, var(--uno-fill, var(--muted-foreground)) 55%, transparent);
+  }
+
+  /* The table: a poker-style oval felt with seats around the rim (D28).
+     The viewer sits at the bottom and their hand is the dock beneath the
+     table; every other seat is placed by `left`/`top` percentages computed
+     from its offset relative to the viewer (mirrored by direction). */
+  .uno-board {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+  .uno-table {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: 1 / 0.68;
+    min-height: 20.5rem;
+    max-height: 34rem;
+    container-type: inline-size;
+    isolation: isolate;
+    color: #f4f1e6;
+    animation: uno-felt-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .uno-table-felt {
+    position: absolute;
+    inset: 8% 5.5%;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: 999px;
+    background:
+      radial-gradient(
+        90% 80% at 50% 0%,
+        rgb(130 224 186 / 0.14),
+        transparent 60%
+      ),
+      radial-gradient(120% 100% at 50% 112%, rgb(0 0 0 / 0.4), transparent 62%),
+      linear-gradient(160deg, var(--uno-felt-a), var(--uno-felt-b));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 0 0 1px rgb(255 255 255 / 0.07),
+      0 0 0 0.32rem rgb(0 0 0 / 0.34),
+      0 0 0 0.46rem color-mix(in srgb, var(--uno-felt-b) 48%, #2a190d),
+      0 24px 44px -24px rgb(0 0 0 / 0.82);
+  }
+  .uno-table-felt::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.55;
+    background-image: radial-gradient(
+      rgb(255 255 255 / 0.07) 0.6px,
+      transparent 0.7px
+    );
+    background-size: 5px 5px;
+  }
+  .uno-table-felt::after {
+    content: "";
+    position: absolute;
+    inset: 5.5%;
+    pointer-events: none;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.07);
+    box-shadow: inset 0 0 40px rgb(0 0 0 / 0.22);
+  }
+  .uno-table-seats {
+    position: static;
+  }
+
+  /* Opponent seats: compact cards around the rim. */
+  .uno-table-seat {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.16rem;
+    width: clamp(4.7rem, 16cqw, 6.9rem);
+    padding: 0.26rem 0.32rem 0.32rem;
+    border-radius: 0.8rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    background: rgb(6 16 12 / 0.64);
+    box-shadow: 0 6px 16px -8px rgb(0 0 0 / 0.78);
+    color: #f4f1e6;
+    transform: translate(-50%, -50%);
+    transition:
+      border-color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease,
+      opacity 200ms ease;
+  }
+  .uno-table-seat.is-active {
+    border-color: color-mix(in srgb, var(--uno-fill, #888) 74%, white);
+    background: color-mix(
+      in srgb,
+      var(--uno-fill, #888) 24%,
+      rgb(6 16 12 / 0.84)
+    );
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--uno-fill, #888) 52%, transparent),
+      0 0 22px color-mix(in srgb, var(--uno-fill, #888) 52%, transparent),
+      0 8px 18px -8px rgb(0 0 0 / 0.8);
+  }
+  .uno-table-seat.is-out {
+    opacity: 0.52;
+    filter: grayscale(0.4);
+  }
+  .uno-table-seat.is-away {
+    opacity: 0.72;
+  }
+  .uno-table-seat-head {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    width: 100%;
+    min-width: 0;
+  }
+  .uno-table-seat .uno-avatar-sm {
+    width: 1.5rem;
+    height: 1.5rem;
+    font-size: 0.64rem;
+  }
+  .uno-table-seat-text {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+  .uno-table-seat-name {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.69rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #fff;
+  }
+  .uno-table-seat-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 0.2rem;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    font-size: 0.58rem;
+    line-height: 1.2;
+    color: rgb(255 255 255 / 0.66);
+    font-variant-numeric: tabular-nums;
+  }
+  .uno-table-seat-sep {
+    opacity: 0.6;
+  }
+  .uno-table-seat-bot {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.2rem;
+  }
+  .uno-table-seat-turn {
+    position: absolute;
+    top: 0.34rem;
+    right: 0.36rem;
+    width: 0.44rem;
+    height: 0.44rem;
+    border-radius: 999px;
+    background: var(--uno-fill, #ffd24a);
+    box-shadow: 0 0 9px var(--uno-fill, #ffd24a);
+  }
+  .uno-table-seat-fan {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 1.4rem;
+    padding-top: 0.12rem;
+  }
+  .uno-table-seat-fan .uno-seat-back {
+    width: clamp(0.92rem, 3.4cqw, 1.28rem);
+    margin-left: -0.44rem;
+    transform: rotate(calc(var(--fan-i, 0) * 8deg));
+    transform-origin: 50% 120%;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+  }
+  .uno-table-seat-fan .uno-seat-back:first-child {
+    margin-left: 0;
+  }
+  .uno-table-seat-flags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.16rem;
+  }
+  .uno-seat-flag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.2);
+    background: rgb(0 0 0 / 0.35);
+    padding: 0.02rem 0.3rem;
+    font-size: 0.5rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.85);
+  }
+  .uno-seat-flag.is-uno {
+    border-color: color-mix(in srgb, var(--uno-yellow) 68%, white);
+    background: color-mix(in srgb, var(--uno-yellow) 26%, rgb(0 0 0 / 0.42));
+    color: #ffe9a8;
+  }
+  .uno-seat-flag.is-away {
+    border-color: rgb(255 255 255 / 0.26);
+    color: rgb(255 255 255 / 0.68);
+  }
+
+  /* Crowded tables (7+ players) shrink seats so ten fit comfortably. */
+  .uno-table.is-crowded .uno-table-seat {
+    width: clamp(4.25rem, 14.5cqw, 6rem);
+    gap: 0.1rem;
+    padding: 0.22rem 0.26rem 0.26rem;
+    border-radius: 0.7rem;
+  }
+  .uno-table.is-crowded .uno-table-seat .uno-avatar-sm {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 0.56rem;
+  }
+  .uno-table.is-crowded .uno-table-seat-name {
+    font-size: 0.62rem;
+  }
+  .uno-table.is-crowded .uno-table-seat-meta {
+    font-size: 0.54rem;
+  }
+  .uno-table.is-crowded .uno-table-seat-fan {
+    min-height: 1.15rem;
+  }
+  .uno-table.is-crowded .uno-table-seat-fan .uno-seat-back {
+    width: clamp(0.78rem, 2.9cqw, 1.05rem);
+    margin-left: -0.36rem;
+  }
+
+  @container (max-width: 27rem) {
+    .uno-table:not(.is-crowded) .uno-table-seat {
+      width: clamp(4.6rem, 23cqw, 5.6rem);
+      padding: 0.22rem 0.26rem 0.26rem;
+      border-radius: 0.7rem;
+    }
+    .uno-table.is-crowded .uno-table-seat {
+      width: clamp(4.45rem, 22cqw, 5.4rem);
+    }
+    .uno-table-seat-head {
+      gap: 0.24rem;
+    }
+    .uno-table-seat-name {
+      font-size: 0.64rem;
+    }
+    .uno-table.is-crowded .uno-table-seat-name {
+      font-size: 0.6rem;
+    }
+    .uno-table-seat-meta {
+      font-size: 0.54rem;
+    }
+    .uno-table-seat .uno-avatar-sm {
+      width: 1.15rem;
+      height: 1.15rem;
+      font-size: 0.52rem;
+    }
+    .uno-table.is-crowded .uno-table-seat .uno-avatar-sm {
+      width: 1.05rem;
+      height: 1.05rem;
+      font-size: 0.48rem;
+    }
+    /* The bot name already ends in "Bot" (e.g. "Amber Bot"); drop the
+       redundant meta suffix on narrow tables so "N cards" stays whole. */
+    .uno-table-seat-bot {
+      display: none;
+    }
+    .uno-table-seat-fan .uno-seat-back {
+      width: clamp(0.8rem, 3cqw, 1.05rem);
+      margin-left: -0.37rem;
+    }
+  }
+
+  /* Very narrow phones: drop the seat avatar so long names fit whole. */
+  @container (max-width: 23rem) {
+    .uno-table-seat .uno-avatar-sm {
+      display: none;
+    }
+    .uno-table-seat-head,
+    .uno-table-seat-text {
+      justify-content: center;
+      text-align: center;
+    }
+  }
+
+  /* Piles in the middle of the felt. */
+  .uno-table-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: clamp(1rem, 5.5cqw, 2.4rem);
+    transform: translate(-50%, -50%);
+  }
+  .uno-pile-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.32rem;
+  }
+  .uno-pile-caption {
+    font-size: clamp(0.52rem, 1.5cqw, 0.64rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1;
+    text-transform: uppercase;
+    color: rgb(255 255 255 / 0.56);
+  }
+  .uno-draw-pile {
+    position: relative;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0.9rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: default;
+  }
+  .uno-draw-pile.is-clickable {
+    cursor: pointer;
+  }
+  .uno-draw-pile.is-clickable:hover .uno-card-face {
+    transform: translateY(-3px) rotate(-1.5deg);
+  }
+  .uno-draw-pile.is-clickable:active .uno-card-face {
+    transform: translateY(1px);
+  }
+  .uno-draw-pile:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 5px;
+  }
+  .uno-draw-pile .uno-card {
+    width: clamp(3.05rem, 10.4cqw, 4.35rem);
+  }
+  .uno-draw-stack {
+    position: relative;
+    display: block;
+  }
+  .uno-draw-stack::before,
+  .uno-draw-stack::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 12%;
+    background: var(--uno-card-back-b);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  }
+  .uno-draw-stack::before {
+    transform: translate(0.3rem, 0.3rem) rotate(3deg);
+  }
+  .uno-draw-stack::after {
+    transform: translate(0.15rem, 0.15rem) rotate(1.5deg);
+  }
+  .uno-draw-stack > .uno-card {
+    position: relative;
+    z-index: 1;
+  }
+  .uno-pile-count {
+    position: absolute;
+    right: -0.62rem;
+    bottom: -0.5rem;
+    z-index: 2;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.25);
+    background: rgb(8 14 12 / 0.9);
+    padding: 0.05rem 0.4rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #fff;
+  }
+  .uno-discard-pile {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+  .uno-discard-pile .uno-card {
+    width: clamp(3.65rem, 12.4cqw, 5.2rem);
+  }
+  .uno-discard-ring {
+    display: grid;
+    place-items: center;
+    border-radius: 1.1rem;
+    padding: 0.36rem;
+    background: color-mix(in srgb, var(--uno-fill, #888) 22%, transparent);
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--uno-fill, #fff) 72%, transparent),
+      0 0 26px color-mix(in srgb, var(--uno-fill, #fff) 38%, transparent);
+    transition:
+      background-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+  .uno-discard-ring.is-none {
+    background: rgb(255 255 255 / 0.05);
+    box-shadow: 0 0 0 2px rgb(255 255 255 / 0.22);
+  }
+  .uno-discard-empty {
+    display: block;
+    width: clamp(3.65rem, 12.4cqw, 5.2rem);
+    aspect-ratio: 5 / 7;
+    border-radius: 12%;
+    border: 2px dashed rgb(255 255 255 / 0.28);
+  }
+
+  /* Meta chips, latest-action pill and live status below the table. */
+  .uno-table-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0 0.15rem;
+  }
+  .uno-felt-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    padding: 0.2rem 0.55rem;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  .uno-felt-chip[data-uno-color] {
+    border-color: color-mix(in srgb, var(--uno-fill, #888) 46%, var(--border));
+    color: var(--foreground);
+  }
+  .uno-last-action {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    margin: 0 0.1rem;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--muted-foreground);
+  }
+  .uno-last-action svg {
+    margin-top: 0.12rem;
+    color: var(--primary);
+    opacity: 0.85;
+  }
+  .uno-table-status {
+    margin: 0;
+    border-radius: 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    padding: 0.45rem 0.7rem;
+    text-align: center;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--foreground);
+  }
+
+  /* Viewer hand dock below the table. */
+  .uno-hand-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+    border-radius: 1.15rem;
+    border: 1px solid rgb(255 255 255 / 0.12);
+    background:
+      radial-gradient(
+        90% 120% at 50% 0%,
+        rgb(130 224 186 / 0.1),
+        transparent 60%
+      ),
+      linear-gradient(
+        170deg,
+        color-mix(in srgb, var(--uno-felt-a) 86%, #000),
+        color-mix(in srgb, var(--uno-felt-b) 92%, #000)
+      );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 16px 32px -24px rgb(0 0 0 / 0.8);
+    padding: 0.55rem 0.65rem 0.35rem;
+    color: #f4f1e6;
+  }
+  .uno-hand-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  .uno-hand-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .uno-hand-title {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fff;
+  }
+  .uno-hand-sub {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.6rem;
+    line-height: 1.25;
+    color: rgb(255 255 255 / 0.62);
+    font-variant-numeric: tabular-nums;
+  }
+  .uno-hand-flags {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.3rem;
+  }
+  .uno-hand-turn,
+  .uno-called-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--uno-yellow) 62%, white);
+    background: color-mix(in srgb, var(--uno-yellow) 22%, rgb(0 0 0 / 0.35));
+    padding: 0.12rem 0.5rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.4;
+    color: #ffe9a8;
+  }
+  .uno-called-badge {
+    border-color: color-mix(in srgb, var(--primary) 55%, white);
+    background: color-mix(in srgb, var(--primary) 24%, rgb(0 0 0 / 0.35));
+    color: #fff;
+  }
+  .uno-hand-empty {
+    margin: 0;
+    border-radius: 0.8rem;
+    border: 1px dashed rgb(255 255 255 / 0.22);
+    background: rgb(0 0 0 / 0.18);
+    padding: 0.8rem;
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: rgb(255 255 255 / 0.72);
+  }
+
+  /* Fanned viewer hand: rotation/lift/overlap come from CSS variables set
+     per card in UnoHand; card width and overlap scale with this container. */
+  .uno-hand {
+    --uno-fan-overlap: 2.4;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    padding: 1.2rem 0.4rem 0.2rem;
+    container-type: inline-size;
+  }
+  .uno-hand.is-crowded {
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-top: 1.5rem;
+    padding-bottom: 0.5rem;
+    scrollbar-width: thin;
+  }
+  .uno-hand .uno-card {
+    width: clamp(2.55rem, 11.5cqw, 4.3rem);
+  }
+  .uno-hand-card {
+    position: relative;
+    z-index: var(--fan-z, 1);
+    display: block;
+    flex-shrink: 0;
+    margin: 0 0 0 calc(var(--uno-fan-overlap, 2.4) * -1cqw);
+    padding: 0;
+    border: 0;
+    border-radius: 0.85rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: default;
+    touch-action: manipulation;
+    transform-origin: 50% 130%;
+    transform: translateY(calc(var(--fan-lift, 0) * 1px))
+      rotate(calc(var(--fan-rot, 0) * 1deg));
+    transition:
+      transform 180ms ease,
+      filter 180ms ease;
+  }
+  .uno-hand-card:first-child {
+    margin-left: 0;
+  }
+  .uno-hand-card.is-playable {
+    cursor: pointer;
+  }
+  .uno-hand-card.is-playable:hover,
+  .uno-hand-card.is-playable:focus-visible {
+    z-index: 40;
+    transform: translateY(calc(var(--fan-lift, 0) * 1px - 0.85rem))
+      rotate(calc(var(--fan-rot, 0) * 0.35deg)) scale(1.06);
+  }
+  .uno-hand-card.is-playable:active {
+    transform: translateY(calc(var(--fan-lift, 0) * 1px - 0.25rem))
+      rotate(calc(var(--fan-rot, 0) * 0.5deg)) scale(0.99);
+  }
+  .uno-hand-card:focus-visible {
+    z-index: 45;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .uno-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .uno-call-button {
+    animation: uno-call-pulse 1.4s ease-in-out infinite;
+  }
+  .uno-color-picker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .uno-color-choice {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    border-radius: 0.85rem;
+    border: 1px solid color-mix(in srgb, var(--uno-fill, #888) 55%, var(--border));
+    background: color-mix(in srgb, var(--uno-fill, #888) 14%, var(--surface));
+    padding: 0.68rem 0.8rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--foreground);
+    cursor: pointer;
+    transition:
+      transform 160ms ease,
+      background-color 160ms ease,
+      box-shadow 160ms ease;
+  }
+  .uno-color-choice:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--uno-fill, #888) 24%, var(--surface));
+    transform: translateY(-1px);
+  }
+  .uno-color-choice:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .uno-color-choice:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  .uno-color-choice-dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 32% 28%,
+      color-mix(in srgb, var(--uno-fill, #888) 62%, white),
+      var(--uno-fill, #888) 58%,
+      var(--uno-deep, #333)
+    );
+    box-shadow:
+      0 0 0 1.5px rgb(255 255 255 / 0.55),
+      0 2px 6px rgb(0 0 0 / 0.28);
+  }
+
+  /* Decorative table preview (splash, overview, setup, rules). */
+  .uno-preview {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2.2cqw;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 1 / 0.94;
+    padding: 3.6cqw;
+    border-radius: 1.4rem;
+    container-type: inline-size;
+    isolation: isolate;
+    user-select: none;
+    color: #f4f1e6;
+    background:
+      radial-gradient(
+        90% 80% at 50% 0%,
+        rgb(130 224 186 / 0.15),
+        transparent 60%
+      ),
+      radial-gradient(120% 100% at 50% 112%, rgb(0 0 0 / 0.4), transparent 62%),
+      linear-gradient(160deg, var(--uno-felt-a), var(--uno-felt-b));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.14),
+      inset 0 0 0 1px rgb(255 255 255 / 0.07),
+      0 24px 48px -26px rgb(0 0 0 / 0.75);
+  }
+  .uno-preview::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.55;
+    background-image: radial-gradient(
+      rgb(255 255 255 / 0.07) 0.6px,
+      transparent 0.7px
+    );
+    background-size: 5px 5px;
+  }
+  .uno-preview-rail,
+  .uno-preview-table,
+  .uno-preview-hand {
+    position: relative;
+    z-index: 1;
+  }
+  .uno-preview-rail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.6cqw;
+  }
+  .uno-preview-seat {
+    display: inline-flex;
+    align-items: center;
+    gap: 1.2cqw;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    background: rgb(0 0 0 / 0.24);
+    padding: 1.1cqw 2cqw;
+    font-size: 3.1cqw;
+    font-weight: 600;
+    color: rgb(255 255 255 / 0.84);
+  }
+  .uno-preview-seat.is-turn {
+    border-color: color-mix(in srgb, var(--uno-fill, #fff) 72%, white);
+    background: color-mix(in srgb, var(--uno-fill, #fff) 26%, rgb(0 0 0 / 0.32));
+    color: #fff;
+  }
+  .uno-preview-seat-dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1.8cqw;
+    height: 1.8cqw;
+    border-radius: 999px;
+    background: var(--uno-fill, #fff);
+    box-shadow: 0 0 0 0.4cqw color-mix(in srgb, var(--uno-on, #fff) 35%, transparent);
+  }
+  .uno-preview-seat-name {
+    max-width: 22cqw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .uno-preview-seat-count {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 2.9cqw;
+    font-variant-numeric: tabular-nums;
+    color: rgb(255 255 255 / 0.7);
+  }
+  .uno-preview-table {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8cqw;
+    min-height: 0;
+  }
+  .uno-preview-pile {
+    position: relative;
+    display: block;
+  }
+  .uno-preview-pile .uno-card {
+    width: 21cqw;
+  }
+  .uno-preview-pile-shadow {
+    position: absolute;
+    inset: 0;
+    border-radius: 14cqw;
+    background: rgb(0 0 0 / 0.42);
+    transform: translate(1.4cqw, 1.4cqw) rotate(4deg);
+  }
+  .uno-preview-discard {
+    display: block;
+    border-radius: 6.5cqw;
+    padding: 2cqw;
+    background: color-mix(in srgb, var(--uno-fill, #888) 24%, transparent);
+    box-shadow:
+      0 0 0 0.5cqw color-mix(in srgb, var(--uno-fill, #fff) 68%, transparent),
+      0 0 5cqw color-mix(in srgb, var(--uno-fill, #fff) 32%, transparent);
+  }
+  .uno-preview-discard.is-none {
+    background: rgb(255 255 255 / 0.05);
+    box-shadow: 0 0 0 0.5cqw rgb(255 255 255 / 0.22);
+  }
+  .uno-preview-discard .uno-card {
+    width: 29cqw;
+  }
+  .uno-preview-discard-empty {
+    display: block;
+    width: 29cqw;
+    aspect-ratio: 5 / 7;
+    border-radius: 14cqw;
+    border: 0.6cqw dashed rgb(255 255 255 / 0.28);
+  }
+  .uno-preview-hand {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 31cqw;
+  }
+  .uno-preview-hand-card {
+    display: block;
+    transform-origin: 50% 120%;
+  }
+  .uno-preview-hand-card:not(:first-child) {
+    margin-left: -6cqw;
+  }
+  .uno-preview-hand-card .uno-card {
+    width: 21cqw;
+  }
+
+  /* Result celebration. */
+  .uno-result-trophy {
+    animation: uno-trophy-pop 640ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  }
+  .uno-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .uno-confetti-piece {
+    position: absolute;
+    top: -0.9rem;
+    width: 0.36rem;
+    height: 0.62rem;
+    border-radius: 0.14rem;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--uno-fill, #ffd24a) 68%, white),
+      var(--uno-fill, #ffd24a)
+    );
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.16);
+    opacity: 0;
+    animation: uno-confetti-fall 1400ms cubic-bezier(0.25, 0.6, 0.45, 1)
+      var(--confetti-delay, 0s) 2 both;
+  }
+
+  @keyframes uno-felt-in {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.994);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes uno-call-pulse {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent),
+        0 8px 18px -10px color-mix(in srgb, var(--primary) 80%, transparent);
+    }
+    50% {
+      box-shadow:
+        0 0 0 5px color-mix(in srgb, var(--primary) 0%, transparent),
+        0 10px 22px -10px color-mix(in srgb, var(--primary) 90%, transparent);
+    }
+  }
+  @keyframes uno-trophy-pop {
+    0% {
+      transform: scale(0.55) rotate(-14deg);
+    }
+    55% {
+      transform: scale(1.16) rotate(5deg);
+    }
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+  }
+  @keyframes uno-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, -0.9rem, 0) rotate(0deg);
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--confetti-drift, 0px), 5.2rem, 0)
+        rotate(var(--confetti-spin, 180deg));
+    }
+  }
+
+  /* Splash screen ambient wash: chess emerald + the Ludo corners + Checkers + UNO. */
   .splash-wash {
     background-image:
       radial-gradient(
@@ -2223,6 +3483,11 @@
         44rem 26rem at 96% 96%,
         color-mix(in srgb, var(--checkers-red) 9%, transparent),
         transparent 62%
+      ),
+      radial-gradient(
+        42rem 26rem at 4% 108%,
+        color-mix(in srgb, var(--uno-yellow) 8%, transparent),
+        transparent 62%
       );
   }
 
@@ -2233,6 +3498,22 @@
     .checkers-square.is-target.is-active-target::before,
     .checkers-result-trophy,
     .checkers-confetti-piece {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .uno-table,
+    .uno-table-felt,
+    .uno-table-seat,
+    .uno-call-button,
+    .uno-result-trophy,
+    .uno-confetti-piece,
+    .uno-card-face,
+    .uno-hand-card,
+    .uno-hand-card.is-playable:hover,
+    .uno-hand-card.is-playable:focus-visible {
       animation: none !important;
       transition: none !important;
     }

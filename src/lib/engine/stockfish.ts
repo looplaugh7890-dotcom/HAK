@@ -219,9 +219,18 @@ export function startEngine(script: string = ENGINE_SCRIPT): Promise<EngineSessi
     if (best && current) {
       const pending = current;
       current = null;
+      // Only keep lines reported at the primary line's final depth. A line
+      // left over from a shallower iteration (or one the engine did not finish
+      // re-reporting before `bestmove`) is not directly comparable with the
+      // final evaluation and must not become a uniqueness margin.
+      const finalDepth = pending.lastInfo.depth;
       const lines = [...pending.lines.entries()]
         .sort(([a], [b]) => a - b)
-        .map(([, value]) => value);
+        .map(([, value]) => value)
+        .filter(
+          (value) =>
+            finalDepth === undefined || value.depth === finalDepth,
+        );
       pending.resolve({ ...best, info: pending.lastInfo, lines });
     }
   };

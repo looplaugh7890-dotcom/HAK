@@ -3,12 +3,13 @@
 A multi-game platform: chess (play, PGN import and library, Stockfish
 analysis with move classification, bots, puzzles and private 1v1 multiplayer)
 Ludo (2–4 players, bots, local pass-and-play and private live rooms with text
-and voice chat) and Checkers (English draughts with mandatory captures, chained
-multi-jumps, king promotion, bots and live rooms with chat and voice) —
-dark-first, board-first. (Formerly ChessVerse; internal keys such as the
-`chessverse_owner` cookie, `chessverse-settings`, `chessverse_ludo_stats` and
-`chessverse_checkers_*` storage keys are kept stable so existing sessions and
-saved preferences keep working.)
+and voice chat), Checkers (English draughts with mandatory captures, chained
+multi-jumps, king promotion, bots and live rooms with chat and voice) and UNO
+(2–10 players, bots, local pass-and-play, live rooms with chat and voice and a
+poker-table POV) — dark-first, board-first. (Formerly ChessVerse; internal keys
+such as the `chessverse_owner` cookie, `chessverse-settings`,
+`chessverse_ludo_stats`, `chessverse_checkers_*` and `chessverse_uno_*` storage
+keys are kept stable so existing sessions and saved preferences keep working.)
 
 **Status:** Phases 1–5 complete for chess (local play, theming, sound,
 dashboard, PGN import/library, Stockfish analysis with move classification,
@@ -29,7 +30,13 @@ insufficient material, 50-move rule) and eight piece sets across four original
 SVG families with click-to-apply Board Studio cards (D26). Full Checkers
 (English draughts rules engine, three bot levels, local pass-and-play, live
 rooms with chat and WebRTC voice, dedicated shell and a three-game splash) and
-a chess-shell “Explore games” group are in (D27).
+a chess-shell “Explore games” group are in (D27). Full UNO (108-card rules
+engine, easy/medium/hard bots, local 2–10 player table, live rooms with chat
+and WebRTC voice, and a poker-table POV with the viewer anchored at the bottom
+and opponents around the oval felt) is in (D28), alongside chess
+classification v3 — win-probability-loss thresholds, real sacrifice/save
+evidence for Brilliant and Great, same-depth MultiPV filtering and a validated
+opening book (also D28).
 Phase 6 (polish/deployment) is not built yet; unfinished items say so on
 screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -83,8 +90,8 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`); the socket host must use the **same** value |
   | `AUTH_URL` | yes | public site URL, e.g. `https://hak.example.com` |
   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | optional | Google OAuth credentials; redirect URI `https://<your-domain>/api/auth/callback/google` |
-  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo and Checkers rooms) |
-  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo and Checkers voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
+  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo, Checkers and UNO rooms) |
+  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo, Checkers and UNO voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
 
   `NEXT_PUBLIC_SOCKET_URL` and the optional TURN variables are inlined at
   build time — change them, then redeploy. The Ludo voice relay itself needs
@@ -94,14 +101,14 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   and only allow one process/port per site, so `server/socket.ts` (Socket.IO)
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
-  dashboard, settings and replay, plus the local Ludo and Checkers tables. For
-  full live multiplayer (chess, Ludo and Checkers rooms with chat/voice
-  signalling), host only the Socket.IO server on a Railway Free service (guide
-  below) and point `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain auth works
-  through short-lived signed socket tickets (D16), so Hostinger cookies never
-  need to reach Railway; Ludo and Checkers rooms need no account and use the
-  same server. Without a reachable socket server the room UIs honestly report
-  that live play is unavailable.
+  dashboard, settings and replay, plus the local Ludo, Checkers and UNO
+  tables. For full live multiplayer (chess, Ludo, Checkers and UNO rooms with
+  chat/voice signalling), host only the Socket.IO server on a Railway Free
+  service (guide below) and point `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain
+  auth works through short-lived signed socket tickets (D16), so Hostinger
+  cookies never need to reach Railway; Ludo, Checkers and UNO rooms need no
+  account and use the same server. Without a reachable socket server the room
+  UIs honestly report that live play is unavailable.
 
 ## Live multiplayer: Hostinger web + Railway Free socket
 
@@ -203,9 +210,10 @@ src/
                        games + import (live), signin (Auth.js), multiplayer +
                        multiplayer/join + multiplayer/[roomId], ludo +
                        ludo/play + ludo/multiplayer + ludo/room/[code] +
-                       ludo/rules, and checkers + checkers/play +
+                       ludo/rules, checkers + checkers/play +
                        checkers/multiplayer + checkers/room/[code] +
-                       checkers/rules
+                       checkers/rules, and uno + uno/play + uno/multiplayer +
+                       uno/room/[code] + uno/rules
   components/
     analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
                        ClassificationBadge
@@ -214,9 +222,14 @@ src/
                        PlayerCard, pieces/geometry (four original 45x45 SVG
                        families: classic, staunton, neo, tournament)
     games/             GameReplay, DeleteGameButton
-    home/              GamePicker (splash cards for Chess, Ludo and Checkers)
+    home/              GamePicker (splash cards for Chess, Ludo, Checkers and UNO)
     import/            ImportForm (live PGN preview)
     layout/            AppShell, ThemeToggle, PhaseNotice
+    uno/               UnoBoard (poker-table POV), UnoHand (fanned dock),
+                       UnoCard, UnoPlayers, UnoPreview, UnoTurnCard,
+                       UnoResultCard, UnoChatPanel, UnoVoicePanel,
+                       useUnoVoice, UnoLocalGame, UnoLobby, UnoRoomClient,
+                       UnoOverview
     checkers/          CheckersBoard, CheckersPlayers, CheckersTurnCard,
                        CheckersResultCard, ChatPanel, VoicePanel,
                        useCheckersVoice, CheckersLocalGame, CheckersLobby,
@@ -228,7 +241,8 @@ src/
     multiplayer/       LobbyClient, JoinGate, RoomClock, LiveEval
     puzzles/           PuzzleTrainer (board + coaching rail), PuzzleSpotlight
     ui/                shadcn components (premium panel primitives)
-  hooks/               useBoardTheme, useMoveSound, useMultiplayerRoom
+  hooks/               useBoardTheme, useMoveSound, useMultiplayerRoom,
+                       useLudoSounds, useCheckersSounds, useUnoSounds
   lib/
     mongodb.ts         cached connection + isDatabaseConfigured()
     auth.ts            Auth.js config (JWT sessions, Mongo adapter)
@@ -251,6 +265,8 @@ src/
                        (six skins), roll (derived roll presentation)
     checkers/          types, engine (English draughts rules), bot, sounds,
                        protocol, validation, client (socket + storage helpers)
+    uno/               types, engine (108-card UNO rules), bot, sounds,
+                       protocol, validation, client (socket + storage helpers)
     chess/             game, pgn, openings, themes, piece-sets, material,
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
@@ -259,10 +275,12 @@ src/
                        bot-store (serialisable bot configuration only),
                        puzzle-store (persisted `chessverse-puzzles` progress),
                        ludo-store (local `chessverse_ludo_stats` + name),
-                       checkers-store (local `chessverse_checkers_stats` + name)
-server/                socket.ts — standalone Socket.IO room server (D12/D22/D27);
+                       checkers-store (local `chessverse_checkers_stats` + name),
+                       uno-store (local `chessverse_uno_stats` + name)
+server/                socket.ts — standalone Socket.IO room server (D12/D22/D27/D28);
                        ludo.ts — `/ludo` namespace (rooms, bots, chat, voice relay);
-                       checkers.ts — `/checkers` namespace (rooms, bots, chat, voice relay)
+                       checkers.ts — `/checkers` namespace (rooms, bots, chat, voice relay);
+                       uno.ts — `/uno` namespace (rooms, bots, chat, voice relay)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
                        engine-worker-loader.js (wasm MIME fallback wrapper),
                        generate-sounds.mjs, api-smoke.mjs, socket-smoke.mjs
@@ -299,8 +317,10 @@ public/engine/         Stockfish WASM + licence/source pointers (tracked in
 - Engine evaluations, classifications and accuracy on `/analysis` come from a
   real Stockfish WASM search running in the browser's Web Worker. The server
   never runs the engine: it validates the submitted evaluations against the
-  game's actual positions before storing them (D11). “Brilliant” and “great”
-  are deliberately not computed — see [`docs/CLASSIFICATION.md`](docs/CLASSIFICATION.md).
+  game's actual positions before storing them (D11). Classification v3 grades
+  moves by win-probability loss and only grants Brilliant/Great with real
+  same-depth MultiPV evidence plus a measured sacrifice or save — see
+  [`docs/CLASSIFICATION.md`](docs/CLASSIFICATION.md).
 - Multiplayer side selection (D23): when creating a chess room the host
   chooses **White**, **Black** or **Random**. The host's resolved colour fills
   that seat immediately (`random` is drawn server-side from a crypto byte at
@@ -604,8 +624,8 @@ change, stop or unmount.
   room to waiting. Chat keeps the last 50 messages in memory (1–280
   characters, rate-limited); voice is a WebRTC mesh signalled through
   `/checkers` with STUN by default and optional TURN via `NEXT_PUBLIC_TURN_*`.
-- **UI and navigation:** the three-game splash at `/` shows Chess, Ludo and
-  Checkers cards with real board previews and last-room links. Checkers has
+- **UI and navigation:** the splash at `/` shows Chess, Ludo, Checkers and UNO
+  cards with real board previews and last-room links. Checkers has
   its own shell/nav/breadcrumb plus a `/checkers/rules` page; the Ludo shell
   links to Checkers, and the chess sidebar gains an “Explore games” group
   linking All games, Checkers and Ludo. Sound cues (move, capture, promote,
@@ -618,6 +638,66 @@ change, stop or unmount.
   local stats are per-browser only; live voice still needs a manual
   two-person microphone check (unsupported/blocked paths are exercised
   headless).
+
+## UNO and classification v3 (D28)
+
+### UNO
+
+- **Rules engine (`src/lib/uno/engine.ts`):** pure, immutable and shared by the
+  browser, bots, bot driver and socket server. Standard 108-card deck, 7 cards
+  each, 2–10 players (humans and bots); player 0 starts on a deterministic
+  seeded shuffle. Play matches colour or rank; Skip, Reverse (Skip with two
+  active players), Draw Two, Wild and Wild Draw Four (legal only with no card
+  of the active colour) apply their effects; there is no stacking. Draw one
+  card and play it or pass; if the deck empties the discard pile reshuffles.
+  Call UNO while holding exactly two cards before playing — forgetting costs
+  an immediate two-card penalty. First to empty their hand wins; resigning
+  eliminates a seat and returns its hand to the draw pile, and the last active
+  player wins (no draws). `publicUnoState` redacts each viewer's snapshot to
+  their own hand and public counts.
+- **Bots and local table (`/uno/play`):** easy/medium/hard bots, 2–10 seats
+  where seat 0 is you and every other seat toggles human (pass-and-play) or a
+  bot. Pass-and-play hands stay hidden behind a "Show hand" gate. Local stats
+  persist under `chessverse_uno_stats` (totals, human/bot wins, pass-and-play,
+  per-level). Sound cues are derived purely from state transitions and reuse
+  the existing audio pool.
+- **Live rooms (`/uno/multiplayer`, `/uno/room/[code]`):** no account needed.
+  Create or join a 5-character code; the creator hosts seat 0, later humans
+  fill seats until 10 total, and late arrivals watch as spectators. The host
+  can add/change/remove bots and empty seats, start with 2+ players, and rematch
+  or reopen after a finish. Seat tokens in `sessionStorage`
+  (`chessverse_uno_token_<CODE>`) reclaim seats after refresh/reconnect. The
+  server validates every action with the same engine and drives bots and
+  disconnected humans; chat keeps 50 messages in memory and voice is a WebRTC
+  mesh signalled over the `/uno` namespace with optional TURN.
+- **Poker-table POV (`UnoBoard`, `UnoHand`):** an oval felt with the viewer
+  anchored at the bottom; other seats sit around the rim by relative seat
+  offset and mirror when direction reverses. Seat cards show avatar, name,
+  count, Bot tag, active-turn dot, minis of fanned card backs and UNO/Out/Away
+  flags; spectators see all seats. The centre holds draw/discard piles with an
+  active-colour ring; the viewer's hand is a docked fan below the felt with
+  container-query overlap, hover/focus lift and horizontal scrolling for big
+  hands. Meta chips, action ticker, live status line and the Wild colour
+  dialog complete the table; layout adapts for 7+/8+ player tables and phones,
+  with all motion disabled under `prefers-reduced-motion`.
+
+### Classification v3
+
+- Ordinary moves are graded by **win-probability loss** (percentage points)
+  instead of raw centipawn loss; thresholds are 2pp / 5pp / 10pp / 20pp.
+  Centipawn loss and the documented accuracy estimate are still shown.
+- **Brilliant** requires the engine's first choice, ≤ 2pp loss, a ≥ 150cp
+  same-depth uniqueness margin, a real ≥ 200cp measured sacrifice and an
+  evaluation after the move of at least −200cp (no quiet-gain path).
+- **Great** requires the engine's first choice, ≤ 2.5pp loss, a ≥ 100cp
+  margin, and either a ≥ 100cp sacrifice or a genuine save from a worse
+  position (before ≤ 40% win probability, after ≥ 45%). Generic evaluation
+  gains no longer qualify.
+- MultiPV alternatives count only when reported at the same final depth as
+  the primary line (`stockfish.ts` filters at `bestmove`; `rows.ts` filters
+  again before deriving the margin). The curated opening book was expanded
+  and every line is validated for legality and canonical SAN by
+  `tests/openings.test.ts`. Full contract: [`docs/CLASSIFICATION.md`](docs/CLASSIFICATION.md).
 
 ## Licensing
 

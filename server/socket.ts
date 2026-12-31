@@ -74,6 +74,7 @@ import {
 } from "@/lib/validation/multiplayer";
 import { attachLudo } from "./ludo";
 import { attachCheckers } from "./checkers";
+import { attachUno } from "./uno";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -821,6 +822,9 @@ async function main(): Promise<void> {
   // Checkers follows the same pattern on its own `/checkers` namespace:
   // ephemeral rooms, server-validated moves and optional WebRTC voice.
   attachCheckers(io);
+  // UNO runs on `/uno`: 2-10 seats (humans and bots), per-viewer redacted
+  // hands, server-authoritative rules, ephemeral chat and WebRTC voice relay.
+  attachUno(io);
 
   io.on("connection", (socket) => {
     const auth = socket.handshake.auth as Record<string, unknown>;

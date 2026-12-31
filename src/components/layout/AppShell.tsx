@@ -26,6 +26,7 @@ import {
   BookOpen,
   LayoutGrid,
   CircleDot,
+  Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,6 +85,7 @@ const CHESS_NAV_GROUPS: NavGroup[] = [
       { href: "/", label: "All games", icon: LayoutGrid },
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/ludo", label: "Ludo", icon: Dices },
+      { href: "/uno", label: "UNO", icon: Layers },
     ],
   },
 ];
@@ -107,6 +109,7 @@ const LUDO_NAV_GROUPS: NavGroup[] = [
       { href: "/", label: "All games", icon: LayoutGrid },
       { href: "/dashboard", label: "Chess", icon: Swords },
       { href: "/checkers", label: "Checkers", icon: CircleDot },
+      { href: "/uno", label: "UNO", icon: Layers },
     ],
   },
 ];
@@ -130,6 +133,31 @@ const CHECKERS_NAV_GROUPS: NavGroup[] = [
       { href: "/", label: "All games", icon: LayoutGrid },
       { href: "/dashboard", label: "Chess", icon: Swords },
       { href: "/ludo", label: "Ludo", icon: Dices },
+      { href: "/uno", label: "UNO", icon: Layers },
+    ],
+  },
+];
+
+/** UNO gets its own shell; "All games" returns to the splash picker. */
+const UNO_NAV_GROUPS: NavGroup[] = [
+  {
+    items: [{ href: "/uno", label: "UNO Home", icon: Layers }],
+  },
+  {
+    label: "Play",
+    items: [
+      { href: "/uno/play", label: "Local table", icon: Gamepad2 },
+      { href: "/uno/multiplayer", label: "Multiplayer", icon: Users },
+      { href: "/uno/rules", label: "Rules", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Switch game",
+    items: [
+      { href: "/", label: "All games", icon: LayoutGrid },
+      { href: "/dashboard", label: "Chess", icon: Swords },
+      { href: "/checkers", label: "Checkers", icon: CircleDot },
+      { href: "/ludo", label: "Ludo", icon: Dices },
     ],
   },
 ];
@@ -139,15 +167,17 @@ const CHESS_NAV_FOOTER: NavItem[] = [
 ];
 
 /**
- * Active-state rule. `/`, `/ludo`, `/checkers` and `/dashboard` are exact
- * matches so overview pages do not stay lit on every child route; the other
- * entries keep the original prefix behaviour (`/games/123` lights "My Games").
+ * Active-state rule. `/`, `/ludo`, `/checkers`, `/uno` and `/dashboard` are
+ * exact matches so overview pages do not stay lit on every child route; the
+ * other entries keep the original prefix behaviour (`/games/123` lights "My
+ * Games").
  */
 function isActive(pathname: string, href: string): boolean {
   if (
     href === "/" ||
     href === "/ludo" ||
     href === "/checkers" ||
+    href === "/uno" ||
     href === "/dashboard"
   ) {
     return pathname === href;
@@ -161,6 +191,10 @@ function isLudoPath(pathname: string): boolean {
 
 function isCheckersPath(pathname: string): boolean {
   return pathname === "/checkers" || pathname.startsWith("/checkers/");
+}
+
+function isUnoPath(pathname: string): boolean {
+  return pathname === "/uno" || pathname.startsWith("/uno/");
 }
 
 /** Compact top-bar label; the page's own `PageHeader` remains the real h1. */
@@ -181,6 +215,14 @@ function pageLabel(pathname: string): string {
     if (/^\/checkers\/rules/.test(pathname)) return "Rules";
     if (pathname === "/checkers") return "Checkers";
     return "Checkers";
+  }
+  if (isUnoPath(pathname)) {
+    if (/^\/uno\/room\/[^/]+/.test(pathname)) return "Game room";
+    if (/^\/uno\/play/.test(pathname)) return "Local table";
+    if (/^\/uno\/multiplayer/.test(pathname)) return "Multiplayer";
+    if (/^\/uno\/rules/.test(pathname)) return "Rules";
+    if (pathname === "/uno") return "UNO";
+    return "UNO";
   }
   if (/^\/multiplayer\/[^/]+/.test(pathname)) return "Game room";
   if (/^\/multiplayer\/join/.test(pathname)) return "Join game";
@@ -414,12 +456,15 @@ function AppChrome({
 
   const ludo = isLudoPath(pathname);
   const checkers = isCheckersPath(pathname);
-  const gameShell = ludo || checkers;
+  const uno = isUnoPath(pathname);
+  const gameShell = ludo || checkers || uno;
   const navGroups = ludo
     ? LUDO_NAV_GROUPS
     : checkers
       ? CHECKERS_NAV_GROUPS
-      : CHESS_NAV_GROUPS;
+      : uno
+        ? UNO_NAV_GROUPS
+        : CHESS_NAV_GROUPS;
   const footerItems = gameShell ? [] : CHESS_NAV_FOOTER;
   const brandHref = "/";
   const label = pageLabel(pathname);
@@ -634,10 +679,10 @@ function AppChrome({
                   className="hidden size-3.5 shrink-0 text-dim sm:block"
                 />
                 <Link
-                  href={ludo ? "/ludo" : "/checkers"}
+                  href={ludo ? "/ludo" : checkers ? "/checkers" : "/uno"}
                   className="hidden text-sm text-dim transition-colors hover:text-foreground sm:inline"
                 >
-                  {ludo ? "Ludo" : "Checkers"}
+                  {ludo ? "Ludo" : checkers ? "Checkers" : "UNO"}
                 </Link>
                 <ChevronRight
                   aria-hidden="true"

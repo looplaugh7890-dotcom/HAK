@@ -8,7 +8,12 @@
  * what the numbers mean and points the learner at the engine's move.
  */
 
-import { moverEval, type MoveClassification } from "@/lib/chess/classify";
+import {
+  CLASSIFICATION_THRESHOLDS,
+  moverEval,
+  winProbability,
+  type MoveClassification,
+} from "@/lib/chess/classify";
 import type { AnalysisRow } from "./rows";
 
 export interface CoachPoint {
@@ -98,9 +103,11 @@ export function coachForMove(
       summary = `${played} is Stockfish's first choice and a unique idea.${evidenceSentence}`;
       break;
     case "great": {
-      const beforeMover = moverEval(row.color, row.evalBefore);
-      const afterMover = moverEval(row.color, row.evalAfter);
-      const save = beforeMover <= -150 && afterMover >= -50;
+      const beforeWin = winProbability(moverEval(row.color, row.evalBefore));
+      const afterWin = winProbability(moverEval(row.color, row.evalAfter));
+      const save =
+        beforeWin <= CLASSIFICATION_THRESHOLDS.great.saveBeforeWin &&
+        afterWin >= CLASSIFICATION_THRESHOLDS.great.saveAfterWin;
       summary = `${played} is Stockfish's first choice. It is a uniquely strong move${save ? " that turns a difficult position around" : ""}.${evidenceSentence}`;
       break;
     }

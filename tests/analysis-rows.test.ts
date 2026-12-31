@@ -82,23 +82,26 @@ function buildEvals(): EvalPoint[] {
     depth: 18,
   });
 
-  // Ply 4 (Nf3): the great-move fixture — save/gain evidence with a
-  // best-vs-second margin of 50 (−300 vs −350), short of brilliant's 60.
+  // Ply 4 (Nf3): the great-move fixture — v3 save path (win% ≈ 24.9 → 46.3)
+  // with a best-vs-second margin of 120 (−300 vs −420): enough for great
+  // (≥ 100), short of brilliant (≥ 150). Sacrifice is 0, so only the save
+  // path can grant the label.
   evals[4] = {
     ...evals[4],
     lines: [
       { move: evals[4].bestMove, cp: -300, depth: 18 },
-      { move: uciOf(FENS[4], "Be2"), cp: -350, depth: 18 },
+      { move: uciOf(FENS[4], "Be2"), cp: -420, depth: 18 },
     ],
   };
 
   // Ply 10 (Nxf7!): the brilliant fixture — capture sacrificed 200cp net
-  // (knight for pawn across move + recapture), margin 80 (30 vs −50).
+  // (knight for pawn across move + recapture), margin 180 (30 vs −150),
+  // win-probability loss ≈ 1.84pp (≤ 2), eval after +30 (≥ −200).
   evals[10] = {
     ...evals[10],
     lines: [
       { move: evals[10].bestMove, cp: 30, depth: 18 },
-      { move: uciOf(FENS[10], "Be2"), cp: -50, depth: 18 },
+      { move: uciOf(FENS[10], "Be2"), cp: -150, depth: 18 },
     ],
   };
 
@@ -110,7 +113,7 @@ describe("deriveAnalysis end to end", () => {
 
   test("identifies the book prefix", () => {
     assert.equal(derived.bookPlyLimit, 4);
-    assert.equal(derived.classificationVersion, 2);
+    assert.equal(derived.classificationVersion, 3);
   });
 
   test("produces one row per move with real SAN", () => {
@@ -129,7 +132,7 @@ describe("deriveAnalysis end to end", () => {
   test("ply 4 is granted Great with its evidence recorded", () => {
     const row = derived.rows[4];
     assert.equal(row.classification, "great");
-    assert.equal(row.marginCp, 50); // −300 vs −350, mover perspective
+    assert.equal(row.marginCp, 120); // −300 vs −420, mover perspective
     assert.equal(row.alternativeMove, "Be2");
     assert.equal(row.centipawnLoss, 0);
   });
@@ -139,7 +142,7 @@ describe("deriveAnalysis end to end", () => {
     assert.equal(row.classification, "brilliant");
     assert.equal(row.playedMove, "Nxf7");
     assert.equal(row.sacrificeCp, 200); // knight (300) given for pawn (100)
-    assert.equal(row.marginCp, 80); // 30 vs −50
+    assert.equal(row.marginCp, 180); // 30 vs −150
     assert.equal(row.alternativeMove, "Be2");
     assert.equal(row.centipawnLoss, 20);
   });
@@ -184,5 +187,28 @@ describe("deriveAnalysis without MultiPV evidence", () => {
 
   test("material evidence is still recorded on its own", () => {
     assert.equal(derived.rows[10].sacrificeCp, 200);
+  });
+});
+
+describe("deriveAnalysis with a stale alternate line", () => {
+  const stale = buildEvals().map((point, index): EvalPoint => {
+    if (index !== 10 || !point.lines) return point;
+    // Simulate a MultiPV line the engine reported at a shallower depth and
+    // never refreshed before bestmove: it must not become a uniqueness margin.
+    return {
+      ...point,
+      lines: [
+        point.lines[0],
+        { ...point.lines[1], cp: 30, depth: 16 },
+      ],
+    };
+  });
+  const derived = deriveAnalysis(stale, SANS);
+
+  test("shallower alternate lines are filtered out", () => {
+    const row = derived.rows[10];
+    assert.equal(row.marginCp, undefined);
+    assert.equal(row.alternativeMove, undefined);
+    assert.equal(row.classification, "best");
   });
 });

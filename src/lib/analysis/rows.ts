@@ -147,9 +147,14 @@ export function deriveAnalysis(
 
     // --- Evidence gathering (all optional, all real) -----------------------
 
-    // Second-best line: the uniqueness signal for brilliant/great.
+    // Second-best line: the uniqueness signal for brilliant/great. Only
+    // lines reported at the same final search depth as the primary evaluation
+    // are comparable; a stale shallower alternate line is ignored instead of
+    // producing a misleading margin.
+    const sameDepthLines =
+      before.lines?.filter((line) => line.depth === before.depth) ?? [];
     const alternativeLine =
-      before.lines && before.lines.length >= 2 ? before.lines[1] : undefined;
+      sameDepthLines.length >= 2 ? sameDepthLines[1] : undefined;
     const secondEvalCp = alternativeLine?.cp;
     const alternativeSan = alternativeLine
       ? (uciToSan(position.fen, alternativeLine.move) ?? undefined)
@@ -176,7 +181,10 @@ export function deriveAnalysis(
 
     const marginCp =
       secondEvalCp !== undefined
-        ? moverEval(color, before.cp) - moverEval(color, secondEvalCp)
+        ? Math.max(
+            0,
+            moverEval(color, before.cp) - moverEval(color, secondEvalCp),
+          )
         : undefined;
 
     const judgement = classifyMove({

@@ -69,11 +69,12 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       they describe the installed bytes
 - [x] `/analysis` — live evaluation, best-line (PV) arrow, depth/nodes/nps
       readout, eval bar, stop/resume of a run
-- [x] Move classification (book/best/excellent/good/inaccuracy/mistake/
-      blunder/forced) from real engine output only, via one shared derivation
-      (`deriveAnalysis`) used by both the browser and the server (see
-      `docs/CLASSIFICATION.md`); “brilliant”/“great” deliberately not
-      computed and marked as such in the UI
+- [x] Move classification (book/best/great/brilliant/excellent/good/
+      inaccuracy/mistake/blunder/forced) from real engine output only, via one
+      shared derivation (`deriveAnalysis`) used by both the browser and the
+      server (see `docs/CLASSIFICATION.md`); v3 grades by win-probability loss
+      and requires real sacrifice/save evidence plus same-depth MultiPV lines
+      for brilliant/great (D28)
 - [x] Accuracy per side from centipawn loss (estimated, labelled as such)
 - [x] `GameAnalysis` persistence per `(gameId, owner)` — server re-derives
       and validates evaluations (count, UCI shape, legality in each position)
@@ -111,7 +112,9 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       `scrollTop` only (`src/app/multiplayer/[roomId]/page.tsx`)
 - [ ] Multi-game / bulk analysis queue — **todo** (one game per run)
 - [ ] Analysis of positions from live multiplayer games — **todo** (Phase 6)
-- [ ] Unit tests for the classifier against a fixed eval fixture — **todo**
+- [x] Unit tests for the classifier against fixed eval fixtures
+      (`tests/classify.test.ts`, `tests/analysis-rows.test.ts`,
+      `tests/openings.test.ts`, v3 rules — D28)
 
 ## Phase 5 — Accounts and private multiplayer · **done**
 
@@ -307,6 +310,41 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - [ ] Checkers room/chat persistence or multi-replica support — **todo**
       (intentionally in-memory for now)
 
+## UNO, poker-table POV and classification v3 — **done** (D28)
+
+- [x] Pure UNO engine (`src/lib/uno/`): 108-card deck, 7-card deal, 2–10
+      players (humans + bots), seeded deterministic shuffle, Skip/Reverse/
+      Draw Two/Wild/Wild Draw Four, no stacking, draw-one-play-or-pass,
+      automatic missed-UNO penalty, resignation returning the hand, per-viewer
+      redaction; `tests/uno.test.ts` + `tests/uno-support.test.ts`
+- [x] Bots (easy/medium/hard) and local table `/uno/play`: 2–10 seats,
+      human/bot toggles, pass-and-play privacy gate, sound cues and local
+      stats under `chessverse_uno_stats`
+- [x] Live rooms `/uno/multiplayer` + `/uno/room/[code]`: `/uno` Socket.IO
+      namespace (`server/uno.ts`), in-memory rooms, seat tokens, spectators,
+      host bot/seat controls, start/rematch/reopen, bot and away drivers,
+      50-message chat and WebRTC voice relay; `tests/uno-socket.test.ts`
+      (15 tests)
+- [x] Poker-table POV redesign: oval felt, viewer anchored at bottom,
+      opponents around the rim mirrored by play direction, mini fanned card
+      backs and flags, centred draw/discard piles with active-colour ring,
+      meta chips, action ticker/status, fanned viewer hand dock with
+      container-query overlap and scrolling for large hands; reduced-motion
+      and phone layouts
+- [x] Shell and splash: UNO in the `/` game picker, chess “Explore games”,
+      switch-game links, `AppShell` nav/breadcrumb/labels and metadata
+- [x] Chess classification v3: win-probability loss thresholds, real
+      sacrifice for Brilliant, sacrifice/save for Great, same-depth MultiPV
+      filtering, expanded and validated opening book; `docs/CLASSIFICATION.md`
+- [x] Docs (D28, README, sounds README); verified with `npx tsc --noEmit`,
+      `npm run lint`, `npm test` (329/329, 76 suites), `npm run build` and
+      headless browser checks
+- [ ] Manual two-person UNO voice check with real microphones on LAN and
+      strict NAT — **todo** (unsupported/blocked-microphone paths verified
+      headless)
+- [ ] UNO room/chat persistence or multi-replica support — **todo**
+      (intentionally in-memory for now)
+
 ---
 
 ## Known honest gaps
@@ -346,9 +384,13 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
   signing in makes the library look empty; that is stated on `/import`.
 - Analysis runs one game at a time; there is no bulk/queue analysis, and
   live multiplayer games cannot be analysed yet (Phase 6).
-- “Brilliant” and “great” classifications are deliberately not computed —
-  a missing label means “not computed”, never “not special”
+- “Brilliant” and “great” are only granted with real same-depth MultiPV
+  uniqueness evidence plus a measured sacrifice or save (D28); a missing
+  label means “the evidence was not there”, never “the move was ordinary”
   (`docs/CLASSIFICATION.md`).
+- UNO local stats are per-browser `localStorage`; live rooms, chat and voice
+  signalling live only in the single socket process's memory and are lost on
+  restart. Live voice still needs a manual two-person microphone check.
 - Accuracy is an estimate derived from centipawn loss with a documented
   formula, not a published metric.
 - Bulk PGN export and auto-saving played games are not implemented.
