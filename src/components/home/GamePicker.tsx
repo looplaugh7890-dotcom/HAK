@@ -6,23 +6,28 @@ import {
   ArrowRight,
   AudioLines,
   Bot,
+  CircleDot,
   Dices,
   MessageCircle,
   Sparkles,
   Swords,
   Trophy,
 } from "lucide-react";
+import { CheckersBoard } from "@/components/checkers/CheckersBoard";
 import { LudoBoard } from "@/components/ludo/LudoBoard";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { readLastCheckersRoom } from "@/lib/checkers/client";
+import { createCheckersGame } from "@/lib/checkers/engine";
 import { readLastLudoRoom } from "@/lib/ludo/client";
 import { createLudoGame } from "@/lib/ludo/engine";
 import type { LudoPlayer } from "@/lib/ludo/types";
 
 /**
- * Entry splash (D22): pick a game. Two large cards — Chess keeps its existing
- * dashboard at `/dashboard`, Ludo opens its own shell at `/ludo`. The Ludo
- * visual is the real board renderer with a fresh starting position, so the
- * splash and the table agree on every line and token.
+ * Entry splash (D22/D27): pick a game. Three large cards — Chess keeps its
+ * existing dashboard at `/dashboard`, Ludo opens its own shell at `/ludo` and
+ * Checkers opens its own shell at `/checkers`. Both board-game visuals are the
+ * real board renderers with a fresh starting position, so the splash and the
+ * tables agree on every line and piece.
  */
 
 const subscribeNever = () => () => {};
@@ -39,6 +44,12 @@ const LUDO_FEATURES = [
   "Live rooms & voice",
 ] as const;
 
+const CHECKERS_FEATURES = [
+  "Mandatory captures",
+  "3 bot levels",
+  "Live rooms & voice",
+] as const;
+
 const DEMO_PLAYERS: LudoPlayer[] = [
   { color: "red", name: "Red", isBot: false },
   { color: "green", name: "Green", isBot: false },
@@ -47,13 +58,19 @@ const DEMO_PLAYERS: LudoPlayer[] = [
 ];
 
 export function GamePicker() {
-  const demoState = useMemo(
+  const ludoDemo = useMemo(
     () => createLudoGame({ players: DEMO_PLAYERS }),
     [],
   );
-  const lastRoom = useSyncExternalStore(
+  const checkersDemo = useMemo(() => createCheckersGame(), []);
+  const lastLudoRoom = useSyncExternalStore(
     subscribeNever,
     readLastLudoRoom,
+    () => null,
+  );
+  const lastCheckersRoom = useSyncExternalStore(
+    subscribeNever,
+    readLastCheckersRoom,
     () => null,
   );
 
@@ -92,23 +109,23 @@ export function GamePicker() {
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.07] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
             <Sparkles className="size-3" aria-hidden="true" />
-            Two classic games, one home
+            Three classic games, one home
           </span>
           <h1 className="mt-4 text-balance text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]">
             Choose your table.
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Sharpen your chess with Stockfish and mate puzzles, or roll the
-            dice for a full Ludo night with friends and bots. Pick a game to
-            begin.
+            Sharpen your chess with Stockfish and mate puzzles, roll the dice
+            for a full Ludo night, or jump your way across a Checkers board.
+            Pick a game to begin.
           </p>
         </div>
 
-        <div className="mx-auto mt-8 grid w-full max-w-5xl gap-4 sm:mt-10 lg:grid-cols-2 lg:gap-6">
+        <div className="mx-auto mt-8 grid w-full max-w-6xl gap-4 sm:mt-10 md:grid-cols-2 xl:grid-cols-3 xl:gap-5">
           {/* Chess card */}
           <Link
             href="/dashboard"
-            className="group panel panel-hover relative flex min-h-[22rem] flex-col overflow-hidden rounded-3xl p-6 outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 sm:p-7"
+            className="group panel panel-hover relative flex min-h-[22rem] flex-col overflow-hidden rounded-3xl p-6 outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 sm:p-7 md:col-span-2 xl:col-span-1"
             aria-label="Play Chess — open the chess dashboard"
           >
             <span
@@ -187,8 +204,8 @@ export function GamePicker() {
               </span>
             </div>
 
-            <div className="relative mt-4 flex flex-1 flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="min-w-0 flex-1 order-2 sm:order-1">
+            <div className="relative mt-4 flex flex-1 flex-col gap-5">
+              <div className="min-w-0">
                 <h2 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[1.7rem]">
                   HAK Ludo
                 </h2>
@@ -197,25 +214,87 @@ export function GamePicker() {
                   hard bots, four-player pass and play, private rooms with
                   text and voice chat.
                 </p>
-                <ul className="mt-4 flex flex-wrap gap-1.5">
-                  {LUDO_FEATURES.map((feature) => (
-                    <li
-                      key={feature}
-                      className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
-                    >
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
               </div>
-              <div className="pointer-events-none order-1 w-36 shrink-0 self-center sm:order-2 sm:w-44 lg:w-48">
-                <LudoBoard state={demoState} decorative />
+              <div className="pointer-events-none mx-auto w-36 shrink-0 self-center sm:w-40">
+                <LudoBoard state={ludoDemo} decorative />
               </div>
             </div>
 
-            <div className="relative mt-auto pt-4">
-              <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+            <div className="relative mt-auto pt-5">
+              <ul className="flex flex-wrap gap-1.5">
+                {LUDO_FEATURES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
                 Open Ludo
+                <ArrowRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+          </Link>
+
+          {/* Checkers card */}
+          <Link
+            href="/checkers"
+            className="group panel panel-hover relative flex min-h-[22rem] flex-col overflow-hidden rounded-3xl p-6 outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 sm:p-7 md:col-span-2 xl:col-span-1"
+            aria-label="Play Checkers — open the Checkers dashboard"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[var(--checkers-red)]/10 blur-3xl"
+            />
+
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="grid size-9 place-items-center rounded-xl border border-primary/25 bg-primary/[0.08] text-primary">
+                  <CircleDot className="size-4" aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
+                  Checkers
+                </span>
+              </div>
+              <span className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                New
+              </span>
+            </div>
+
+            <div className="relative mt-4 flex flex-1 flex-col gap-5">
+              <div className="min-w-0">
+                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[1.7rem]">
+                  HAK Checkers
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  English draughts with every rule enforced — mandatory
+                  captures, chained multi-jumps and kings, plus pass and play,
+                  bots and private live rooms.
+                </p>
+              </div>
+              <div className="pointer-events-none mx-auto w-36 shrink-0 self-center sm:w-40">
+                <CheckersBoard state={checkersDemo} decorative />
+              </div>
+            </div>
+
+            <div className="relative mt-auto pt-5">
+              <ul className="flex flex-wrap gap-1.5">
+                {CHECKERS_FEATURES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                Open Checkers
                 <ArrowRight
                   className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -241,24 +320,38 @@ export function GamePicker() {
           </span>
         </div>
 
-        {lastRoom ? (
-          <div className="mx-auto mt-6">
-            <Link
-              href={`/ludo/room/${lastRoom}`}
-              className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-            >
-              Return to your last Ludo room
-              <span className="font-mono font-semibold tracking-[0.18em] text-foreground">
-                {lastRoom}
-              </span>
-              <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
+        {lastLudoRoom || lastCheckersRoom ? (
+          <div className="mx-auto mt-6 flex flex-wrap items-center justify-center gap-2.5">
+            {lastLudoRoom ? (
+              <Link
+                href={`/ludo/room/${lastLudoRoom}`}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                Return to your last Ludo room
+                <span className="font-mono font-semibold tracking-[0.18em] text-foreground">
+                  {lastLudoRoom}
+                </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
+            {lastCheckersRoom ? (
+              <Link
+                href={`/checkers/room/${lastCheckersRoom}`}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                Return to your last Checkers room
+                <span className="font-mono font-semibold tracking-[0.18em] text-foreground">
+                  {lastCheckersRoom}
+                </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </div>
 
       <footer className="relative mx-auto w-full max-w-6xl px-5 pb-6 text-center text-[11px] text-dim lg:px-8">
-        HAK — Horse and King · Chess and Ludo, built for focus.
+        HAK — Horse and King · Chess, Ludo and Checkers, built for focus.
       </footer>
     </main>
   );

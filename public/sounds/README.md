@@ -1,6 +1,8 @@
 # Sound effects
 
-Short, dry, non-fatiguing UI sounds for the chess board and Ludo table. All
+Short, dry, non-fatiguing UI sounds for the chess board, Ludo table and
+Checkers table (Checkers reuses `move`, `capture`, `promote`, `win` and
+`draw`). All
 files are **16-bit PCM, mono, 44100 Hz WAV** (standard `RIFF`/`WAVE`, `fmt ` +
 `data` chunks), normalized to a peak of 0.85 so nothing clips.
 

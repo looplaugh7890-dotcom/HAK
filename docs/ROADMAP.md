@@ -272,6 +272,41 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       and live Ludo tables, `/board-studio`, `/play` and `/settings` with no
       console errors
 
+## Checkers, live rooms and shell navigation — **done** (D27)
+
+- [x] Pure English draughts engine (`src/lib/checkers/`): red/black setup,
+      dark-square coordinates, forward man moves, all-direction captures,
+      mandatory captures and chained multi-jumps, king promotion ending the
+      turn, wins by no pieces/no moves/resignation and draws by 80 quiet
+      half-moves or threefold repetition; `tests/checkers.test.ts` (37 tests)
+- [x] Bots (`chooseBotMove`): easy random, medium 2-ply, hard 4-ply
+      alpha-beta with material/advancement/centre/back-row evaluation
+- [x] Local table `/checkers/play`: pass-and-play or bot on easy/medium/hard,
+      resign/restart/setup confirmations, state-derived sound cues and local
+      stats under `chessverse_checkers_stats` (including draws and per-level
+      W/D/L)
+- [x] Live rooms `/checkers/multiplayer` + `/checkers/room/[code]`: separate
+      `/checkers` Socket.IO namespace (`server/checkers.ts`) with in-memory
+      rooms, seat tokens, spectators, host bot add/update/remove and start,
+      server-authoritative moves/chains, bot and away drivers, host rematch,
+      seated resign, 50-message chat and WebRTC voice relay;
+      `tests/checkers-socket.test.ts` (14 tests)
+- [x] Checkers UI/CSS: board, pieces, turn/result cards, seat cards, chat and
+      voice panels, overview `/checkers` and rules `/checkers/rules`, matching
+      Ludo's board-first responsive quality with reduced-motion support
+- [x] Shell and splash: Checkers nav/breadcrumb/labels in `AppShell`, Ludo ↔
+      Checkers switch links, chess “Explore games” group (All games, Checkers,
+      Ludo), brand returns to `/`; three-game `GamePicker` splash with real
+      Checkers preview and last Checkers room; metadata updated
+- [x] Docs (D27, README, sounds README); verified with `npx tsc --noEmit`,
+      `npm run lint`, `npm test` (238/238, 60 suites), `npm run build` and
+      headless browser checks
+- [ ] Manual two-person Checkers voice check with real microphones on LAN and
+      strict NAT — **todo** (unsupported/blocked-microphone paths verified
+      headless)
+- [ ] Checkers room/chat persistence or multi-replica support — **todo**
+      (intentionally in-memory for now)
+
 ---
 
 ## Known honest gaps

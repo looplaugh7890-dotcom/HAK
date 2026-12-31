@@ -73,6 +73,7 @@ import {
   takebackResponseSchema,
 } from "@/lib/validation/multiplayer";
 import { attachLudo } from "./ludo";
+import { attachCheckers } from "./checkers";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -817,6 +818,9 @@ async function main(): Promise<void> {
   // with no database or account dependency, sharing this process and CORS
   // configuration with the chess realtime namespace.
   attachLudo(io);
+  // Checkers follows the same pattern on its own `/checkers` namespace:
+  // ephemeral rooms, server-validated moves and optional WebRTC voice.
+  attachCheckers(io);
 
   io.on("connection", (socket) => {
     const auth = socket.handshake.auth as Record<string, unknown>;

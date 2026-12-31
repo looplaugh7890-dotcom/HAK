@@ -2,10 +2,12 @@
 
 A multi-game platform: chess (play, PGN import and library, Stockfish
 analysis with move classification, bots, puzzles and private 1v1 multiplayer)
-plus Ludo (2–4 players, bots, local pass-and-play and private live rooms with
-text and voice chat) — dark-first, board-first. (Formerly ChessVerse; internal
-keys such as the `chessverse_owner` cookie, `chessverse-settings` and
-`chessverse_ludo_stats` storage keys are kept stable so existing sessions and
+Ludo (2–4 players, bots, local pass-and-play and private live rooms with text
+and voice chat) and Checkers (English draughts with mandatory captures, chained
+multi-jumps, king promotion, bots and live rooms with chat and voice) —
+dark-first, board-first. (Formerly ChessVerse; internal keys such as the
+`chessverse_owner` cookie, `chessverse-settings`, `chessverse_ludo_stats` and
+`chessverse_checkers_*` storage keys are kept stable so existing sessions and
 saved preferences keep working.)
 
 **Status:** Phases 1–5 complete for chess (local play, theming, sound,
@@ -24,7 +26,10 @@ effects are in (D24). Ludo polish (six dice skins, always-visible roll results,
 bigger boards and touch fixes, a warmer dice sound) is in (D25); chess gained a
 stale check-highlight fix, full draw rules (threefold repetition, stalemate,
 insufficient material, 50-move rule) and eight piece sets across four original
-SVG families with click-to-apply Board Studio cards (D26).
+SVG families with click-to-apply Board Studio cards (D26). Full Checkers
+(English draughts rules engine, three bot levels, local pass-and-play, live
+rooms with chat and WebRTC voice, dedicated shell and a three-game splash) and
+a chess-shell “Explore games” group are in (D27).
 Phase 6 (polish/deployment) is not built yet; unfinished items say so on
 screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -78,8 +83,8 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`); the socket host must use the **same** value |
   | `AUTH_URL` | yes | public site URL, e.g. `https://hak.example.com` |
   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | optional | Google OAuth credentials; redirect URI `https://<your-domain>/api/auth/callback/google` |
-  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess rooms and Ludo rooms) |
-  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
+  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo and Checkers rooms) |
+  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo and Checkers voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
 
   `NEXT_PUBLIC_SOCKET_URL` and the optional TURN variables are inlined at
   build time — change them, then redeploy. The Ludo voice relay itself needs
@@ -89,14 +94,14 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   and only allow one process/port per site, so `server/socket.ts` (Socket.IO)
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
-  dashboard, settings and replay, plus the local Ludo table. For full live
-  multiplayer (chess rooms and Ludo rooms with chat/voice signalling), host
-  only the Socket.IO server on a Railway Free service (guide below) and point
-  `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain auth works through
-  short-lived signed socket tickets (D16), so Hostinger cookies never need to
-  reach Railway; Ludo rooms need no account and use the same server. Without
-  a reachable socket server the room UIs honestly report that live play is
-  unavailable.
+  dashboard, settings and replay, plus the local Ludo and Checkers tables. For
+  full live multiplayer (chess, Ludo and Checkers rooms with chat/voice
+  signalling), host only the Socket.IO server on a Railway Free service (guide
+  below) and point `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain auth works
+  through short-lived signed socket tickets (D16), so Hostinger cookies never
+  need to reach Railway; Ludo and Checkers rooms need no account and use the
+  same server. Without a reachable socket server the room UIs honestly report
+  that live play is unavailable.
 
 ## Live multiplayer: Hostinger web + Railway Free socket
 
@@ -196,9 +201,11 @@ src/
   app/                 routes: / (game picker splash), dashboard, play, puzzles,
                        board-studio, settings, analysis (engine workbench),
                        games + import (live), signin (Auth.js), multiplayer +
-                       multiplayer/join + multiplayer/[roomId], and ludo +
+                       multiplayer/join + multiplayer/[roomId], ludo +
                        ludo/play + ludo/multiplayer + ludo/room/[code] +
-                       ludo/rules
+                       ludo/rules, and checkers + checkers/play +
+                       checkers/multiplayer + checkers/room/[code] +
+                       checkers/rules
   components/
     analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
                        ClassificationBadge
@@ -207,9 +214,13 @@ src/
                        PlayerCard, pieces/geometry (four original 45x45 SVG
                        families: classic, staunton, neo, tournament)
     games/             GameReplay, DeleteGameButton
-    home/              GamePicker (splash cards for Chess and Ludo)
+    home/              GamePicker (splash cards for Chess, Ludo and Checkers)
     import/            ImportForm (live PGN preview)
     layout/            AppShell, ThemeToggle, PhaseNotice
+    checkers/          CheckersBoard, CheckersPlayers, CheckersTurnCard,
+                       CheckersResultCard, ChatPanel, VoicePanel,
+                       useCheckersVoice, CheckersLocalGame, CheckersLobby,
+                       CheckersRoomClient, CheckersOverview
     ludo/              LudoBoard, Dice, DiceSkinPicker, LudoPlayers,
                        LudoTurnCard, LudoResultCard, ChatPanel, useLudoVoice,
                        VoicePanel, LudoLocalGame, LudoLobby, LudoRoomClient,
@@ -238,6 +249,8 @@ src/
     ludo/              types, board, engine (rules), bot, layout, protocol,
                        validation, client (socket + storage helpers), diceSkins
                        (six skins), roll (derived roll presentation)
+    checkers/          types, engine (English draughts rules), bot, sounds,
+                       protocol, validation, client (socket + storage helpers)
     chess/             game, pgn, openings, themes, piece-sets, material,
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
@@ -245,9 +258,11 @@ src/
   stores/              game-store (chess state), settings-store (persisted),
                        bot-store (serialisable bot configuration only),
                        puzzle-store (persisted `chessverse-puzzles` progress),
-                       ludo-store (local `chessverse_ludo_stats` + name)
-server/                socket.ts — standalone Socket.IO room server (D12/D22);
-                       ludo.ts — `/ludo` namespace (rooms, bots, chat, voice relay)
+                       ludo-store (local `chessverse_ludo_stats` + name),
+                       checkers-store (local `chessverse_checkers_stats` + name)
+server/                socket.ts — standalone Socket.IO room server (D12/D22/D27);
+                       ludo.ts — `/ludo` namespace (rooms, bots, chat, voice relay);
+                       checkers.ts — `/checkers` namespace (rooms, bots, chat, voice relay)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
                        engine-worker-loader.js (wasm MIME fallback wrapper),
                        generate-sounds.mjs, api-smoke.mjs, socket-smoke.mjs
@@ -553,6 +568,56 @@ change, stop or unmount.
   NATs may need TURN; live voice with real microphones still needs a manual
   two-person check (permission-denied/unsupported paths are verified in the
   browser). See D22 in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Checkers and shell navigation (D27)
+
+- **Rules engine (`src/lib/checkers/engine.ts`):** English draughts on the 32
+  dark squares of an 8×8 board. Red fills rows 5–7 and moves up; Black fills
+  rows 0–2 and moves down; Red moves first. Men move forward but capture in all
+  four diagonal directions; captures are mandatory and a multi-jump chain must
+  be played to the end. Reaching the far row crowns a king and ends the turn
+  immediately (no chain continuation after promotion). Kings move and capture
+  one square diagonally in any direction. Wins are by capturing every piece,
+  leaving no legal move, or resignation; draws are the 40-move rule (80 quiet
+  half-moves) and threefold repetition. Every move is validated by the pure
+  engine on both client and server.
+- **Bots and local table (`/checkers/play`):** easy picks a random legal move,
+  medium searches 2 plies, hard searches 4 plies with alpha-beta pruning
+  (material, advancement, centre control and back-row guard). Red is always
+  you; Black toggles between a human (pass-and-play) and a bot at any level.
+  The board marks legal sources, quiet destinations and capture targets
+  distinctly, supports keyboard/screen-reader move chips in the turn card, and
+  shows last-move/captured-square markers and crowned kings. Finished local
+  games are recorded once in `localStorage` under `chessverse_checkers_stats`
+  (total, human/bot wins, draws, pass-and-play and per-level W/D/L).
+- **Live rooms (`/checkers/multiplayer`, `/checkers/room/[code]`):** no account
+  needed. Five-character codes from the unambiguous alphabet
+  `A-HJ-NP-Z2-9`; the creator takes Red and hosts, the second human joins
+  Black, later visitors watch as spectators. The host can add, change the
+  level of, or remove the Black bot while waiting; both seats must be filled
+  to start. `server/checkers.ts` owns the `/checkers` Socket.IO namespace —
+  rooms are in-memory with a TTL sweep, seat tokens live in `sessionStorage`
+  (`chessverse_checkers_token_<CODE>`) for refresh/reconnect reclaim, and the
+  server validates every move with the same engine. Bots and disconnected
+  humans auto-play server-side. Finished rooms offer a host-only rematch;
+  seated humans can resign (confirmed) and host bot edits reopen a finished
+  room to waiting. Chat keeps the last 50 messages in memory (1–280
+  characters, rate-limited); voice is a WebRTC mesh signalled through
+  `/checkers` with STUN by default and optional TURN via `NEXT_PUBLIC_TURN_*`.
+- **UI and navigation:** the three-game splash at `/` shows Chess, Ludo and
+  Checkers cards with real board previews and last-room links. Checkers has
+  its own shell/nav/breadcrumb plus a `/checkers/rules` page; the Ludo shell
+  links to Checkers, and the chess sidebar gains an “Explore games” group
+  linking All games, Checkers and Ludo. Sound cues (move, capture, promote,
+  win, draw) are derived purely from state transitions and respect the shared
+  move-sounds setting.
+- **Verification and honest gaps:** `tests/checkers.test.ts` (rules, bot,
+  sounds) and `tests/checkers-socket.test.ts` (rooms, seats, chains, bot
+  driver, rematch, resignation, chat and voice relay) cover the feature
+  alongside the full suite. Rooms/chat are ephemeral in one socket process and
+  local stats are per-browser only; live voice still needs a manual
+  two-person microphone check (unsupported/blocked paths are exercised
+  headless).
 
 ## Licensing
 

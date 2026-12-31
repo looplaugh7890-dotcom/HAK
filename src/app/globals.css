@@ -174,6 +174,17 @@
   --ludo-board-ink: #1e1a12;
   --ludo-frame-a: #2d7bff;
   --ludo-frame-b: #0f3fa8;
+
+  /* Checkers table: cream and green squares in a walnut frame (D27) */
+  --checkers-red: #df443c;
+  --checkers-red-deep: #931b18;
+  --checkers-black: #2b303b;
+  --checkers-black-deep: #0b0e15;
+  --checkers-paper: #f1e4c6;
+  --checkers-paper-alt: #4f7a63;
+  --checkers-board-ink: #2d2114;
+  --checkers-frame-a: #7a4a2c;
+  --checkers-frame-b: #3c2111;
 }
 
 /*
@@ -256,6 +267,17 @@
   --ludo-board-ink: #1f1a10;
   --ludo-frame-a: #3b8dff;
   --ludo-frame-b: #1447b8;
+
+  /* Checkers table under the porcelain light theme */
+  --checkers-red: #d8352f;
+  --checkers-red-deep: #8e1714;
+  --checkers-black: #262b35;
+  --checkers-black-deep: #090c12;
+  --checkers-paper: #f8eed9;
+  --checkers-paper-alt: #48735c;
+  --checkers-board-ink: #2b1d10;
+  --checkers-frame-a: #8a5634;
+  --checkers-frame-b: #472815;
 }
 
 .dark {
@@ -1713,7 +1735,473 @@
     }
   }
 
-  /* Splash screen ambient wash: chess emerald + the four Ludo corners. */
+  /* ---------------------------------------------------------------------
+   * Checkers table (D27)
+   * ------------------------------------------------------------------
+   * Colour contract: any element with `data-checkers-color` resolves
+   * `--checkers-fill`, `--checkers-deep` and `--checkers-on`, so pieces,
+   * squares, avatars, seats and chips all draw from one palette.
+   */
+  [data-checkers-color="red"] {
+    --checkers-fill: var(--checkers-red);
+    --checkers-deep: var(--checkers-red-deep);
+    --checkers-on: #fff6ee;
+  }
+  [data-checkers-color="black"] {
+    --checkers-fill: var(--checkers-black);
+    --checkers-deep: var(--checkers-black-deep);
+    --checkers-on: #f6e4bc;
+  }
+
+  .checkers-board-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+    border-radius: 1.9rem;
+    padding: clamp(0.45rem, 1.4vw, 0.9rem);
+    background:
+      repeating-linear-gradient(
+        118deg,
+        rgb(255 255 255 / 0.05) 0 0.4rem,
+        transparent 0.4rem 1.35rem
+      ),
+      radial-gradient(
+        circle at 12% 8%,
+        color-mix(in srgb, var(--checkers-frame-a) 55%, transparent),
+        transparent 42%
+      ),
+      radial-gradient(
+        120% 90% at 50% -12%,
+        rgb(255 255 255 / 0.22),
+        transparent 55%
+      ),
+      linear-gradient(
+        155deg,
+        var(--checkers-frame-a) 0%,
+        var(--checkers-frame-b) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.34),
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      0 0 0 1px rgb(24 12 4 / 0.6),
+      0 30px 60px -28px rgb(0 0 0 / 0.75),
+      0 16px 36px -24px rgb(0 0 0 / 0.55);
+    animation: checkers-frame-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .light .checkers-board-frame {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      inset 0 0 0 1px rgb(255 255 255 / 0.18),
+      0 0 0 1px rgb(42 22 10 / 0.5),
+      0 26px 52px -28px rgb(40 20 8 / 0.55),
+      0 14px 28px -22px rgb(0 0 0 / 0.35);
+  }
+  .checkers-board-frame.is-decorative {
+    pointer-events: none;
+  }
+
+  .checkers-board {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 1rem;
+    background: var(--checkers-paper);
+    user-select: none;
+    isolation: isolate;
+    box-shadow:
+      0 0 0 2px rgb(255 255 255 / 0.55),
+      0 0 0 4px rgb(32 18 8 / 0.45),
+      inset 0 0 0 1px rgb(0 0 0 / 0.28),
+      0 12px 28px -16px rgb(0 0 0 / 0.6);
+  }
+
+  .checkers-square {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    aspect-ratio: 1 / 1;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    appearance: none;
+    font: inherit;
+    color: var(--checkers-board-ink);
+    line-height: 1;
+    touch-action: manipulation;
+    transition:
+      filter 160ms ease,
+      background-color 160ms ease;
+  }
+  .checkers-square.is-light {
+    background:
+      radial-gradient(
+        110% 110% at 24% 18%,
+        color-mix(in srgb, var(--checkers-paper) 88%, white),
+        transparent 62%
+      ),
+      var(--checkers-paper);
+    box-shadow: inset 0 0 0 0.5px rgb(60 40 16 / 0.12);
+  }
+  .checkers-square.is-dark {
+    background:
+      radial-gradient(
+        110% 110% at 24% 18%,
+        color-mix(in srgb, var(--checkers-paper-alt) 82%, white),
+        transparent 58%
+      ),
+      linear-gradient(
+        150deg,
+        color-mix(in srgb, var(--checkers-paper-alt) 92%, white),
+        var(--checkers-paper-alt)
+      );
+    box-shadow: inset 0 0 0 0.5px rgb(16 34 24 / 0.22);
+  }
+  .checkers-square:disabled {
+    cursor: default;
+  }
+  .checkers-square.is-source {
+    cursor: pointer;
+  }
+  .checkers-square.is-source:hover .checkers-piece {
+    filter: brightness(1.07) saturate(1.04);
+  }
+  .checkers-square:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -3px;
+    z-index: 3;
+  }
+  .checkers-square.is-last-path {
+    background-image:
+      linear-gradient(rgb(247 208 92 / 0.28), rgb(247 208 92 / 0.28)),
+      var(--checkers-paper);
+  }
+  .checkers-square.is-dark.is-last-path {
+    background-image:
+      linear-gradient(rgb(247 208 92 / 0.24), rgb(247 208 92 / 0.24)),
+      linear-gradient(150deg, var(--checkers-paper-alt), var(--checkers-paper-alt));
+  }
+  .checkers-square.is-last-from::after {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    border-radius: 0.4cqw;
+    border: 1.5px dashed rgb(255 255 255 / 0.55);
+    pointer-events: none;
+  }
+  .checkers-square.is-last-to {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--checkers-fill, var(--primary)) 78%, white),
+      inset 0 0 1.6cqw color-mix(in srgb, var(--checkers-fill, var(--primary)) 34%, transparent);
+  }
+  .checkers-square.is-last-captured {
+    background-image:
+      repeating-linear-gradient(
+        135deg,
+        rgb(0 0 0 / 0.14) 0 0.5cqw,
+        transparent 0.5cqw 1cqw
+      );
+  }
+  .checkers-square.is-selected {
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, var(--checkers-fill, var(--primary)) 62%, white),
+      inset 0 0 2.2cqw color-mix(in srgb, var(--checkers-fill, var(--primary)) 34%, transparent);
+  }
+
+  /* Destination markers drawn on the square, under the pieces. */
+  .checkers-square.is-target::before {
+    content: "";
+    position: absolute;
+    width: 20%;
+    height: 20%;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--checkers-fill, var(--primary)) 78%, white);
+    box-shadow:
+      0 0 0 1.5px rgb(255 255 255 / 0.55),
+      0 0 8px rgb(0 0 0 / 0.35);
+    opacity: 0.78;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .checkers-square.is-target.is-active-target::before {
+    width: 30%;
+    height: 30%;
+    opacity: 1;
+    animation: checkers-target-pulse 1.15s ease-in-out infinite;
+  }
+  .checkers-square.is-target.is-capture-target::before {
+    width: 26%;
+    height: 26%;
+    border-radius: 0.35cqw;
+    background: color-mix(in srgb, var(--destructive) 72%, #ffb347);
+    box-shadow:
+      0 0 0 1.5px rgb(255 255 255 / 0.65),
+      0 0 0 0.6cqw color-mix(in srgb, var(--destructive) 28%, transparent);
+  }
+  .checkers-square.is-active-target.is-capture-target::before {
+    width: 34%;
+    height: 34%;
+  }
+
+  /* Pieces: glossy turned discs with an inlaid ring. */
+  .checkers-piece {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 76%;
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    pointer-events: none;
+    color: var(--checkers-on);
+    background:
+      radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.72) 0%,
+        rgb(255 255 255 / 0.18) 24%,
+        transparent 44%
+      ),
+      radial-gradient(
+        circle at 50% 58%,
+        color-mix(in srgb, var(--checkers-fill) 74%, white) 0%,
+        var(--checkers-fill) 48%,
+        var(--checkers-deep) 100%
+      );
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--checkers-deep) 84%, black),
+      0 0 0 0.38cqw color-mix(in srgb, var(--checkers-fill) 22%, transparent),
+      0 0.55cqw 1cqw rgb(0 0 0 / 0.42),
+      inset 0 -0.32cqw 0.65cqw rgb(0 0 0 / 0.32),
+      inset 0 0.28cqw 0.32cqw rgb(255 255 255 / 0.42);
+    transition:
+      transform 160ms ease,
+      filter 160ms ease,
+      box-shadow 180ms ease;
+  }
+  [data-checkers-color="black"] .checkers-piece {
+    box-shadow:
+      0 0 0 1.5px rgb(0 0 0 / 0.72),
+      0 0 0 0.38cqw rgb(255 255 255 / 0.2),
+      0 0.55cqw 1cqw rgb(0 0 0 / 0.48),
+      inset 0 -0.32cqw 0.65cqw rgb(0 0 0 / 0.42),
+      inset 0 0.28cqw 0.32cqw rgb(255 255 255 / 0.26);
+  }
+  .checkers-piece-dimple {
+    width: 46%;
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.34);
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.22),
+      0 0 0 1px rgb(0 0 0 / 0.12);
+  }
+  .checkers-piece.is-king {
+    background:
+      radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.8) 0%,
+        rgb(255 255 255 / 0.2) 24%,
+        transparent 44%
+      ),
+      radial-gradient(
+        circle at 50% 58%,
+        color-mix(in srgb, var(--checkers-fill) 66%, white) 0%,
+        var(--checkers-fill) 46%,
+        var(--checkers-deep) 100%
+      );
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--checkers-deep) 84%, black),
+      0 0 0 0.44cqw color-mix(in srgb, #f3c55b 62%, transparent),
+      0 0.55cqw 1cqw rgb(0 0 0 / 0.42),
+      inset 0 -0.32cqw 0.65cqw rgb(0 0 0 / 0.3),
+      inset 0 0.28cqw 0.32cqw rgb(255 255 255 / 0.42);
+  }
+  .checkers-piece-crown {
+    width: 50%;
+    height: 50%;
+    color: var(--checkers-on);
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+  }
+  .checkers-piece.is-moved {
+    animation: checkers-piece-land 420ms cubic-bezier(0.22, 1.35, 0.36, 1)
+      both;
+  }
+  .checkers-square.is-selected .checkers-piece {
+    transform: scale(1.06);
+  }
+  .checkers-board-frame.is-decorative .checkers-square {
+    cursor: default;
+  }
+
+  /* Seat cards, avatars and chips (shared by all Checkers screens). */
+  .checkers-seat {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    border-radius: 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    padding: 0.5rem 0.65rem;
+    transition:
+      border-color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+  .checkers-seat.is-active {
+    border-color: color-mix(in srgb, var(--checkers-fill) 62%, var(--border));
+    background: color-mix(in srgb, var(--checkers-fill) 10%, var(--surface));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--checkers-fill) 32%, transparent),
+      0 12px 26px -20px color-mix(in srgb, var(--checkers-fill) 85%, transparent);
+  }
+  [data-checkers-color="black"].checkers-seat.is-active {
+    border-color: color-mix(in srgb, var(--checkers-black) 50%, var(--border));
+  }
+  .checkers-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 999px;
+    color: var(--checkers-on);
+    background: radial-gradient(
+      circle at 30% 24%,
+      color-mix(in srgb, var(--checkers-fill) 66%, white),
+      var(--checkers-fill) 54%,
+      var(--checkers-deep)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.4),
+      0 0 0 1px rgb(0 0 0 / 0.35),
+      0 3px 8px rgb(0 0 0 / 0.38);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .checkers-avatar[data-checkers-color="black"] {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.24),
+      0 0 0 1px rgb(255 255 255 / 0.16),
+      0 3px 8px rgb(0 0 0 / 0.4);
+  }
+  .checkers-avatar-sm {
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.68rem;
+  }
+  .checkers-chip-dot {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--checkers-fill, var(--primary));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--checkers-on, #fff) 45%, transparent),
+      0 0 6px color-mix(in srgb, var(--checkers-fill, var(--primary)) 45%, transparent);
+  }
+
+  /* Result card celebration. */
+  .checkers-result-trophy {
+    animation: checkers-trophy-pop 640ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  }
+  .checkers-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .checkers-confetti-piece {
+    position: absolute;
+    top: -0.9rem;
+    width: 0.34rem;
+    height: 0.62rem;
+    border-radius: 0.14rem;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--checkers-fill) 70%, white),
+      var(--checkers-fill)
+    );
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.16);
+    opacity: 0;
+    animation: checkers-confetti-fall 1400ms cubic-bezier(0.25, 0.6, 0.45, 1)
+      var(--confetti-delay, 0s) 2 both;
+  }
+
+  @keyframes checkers-frame-in {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.992);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes checkers-piece-land {
+    0% {
+      transform: scale(0.82);
+    }
+    55% {
+      transform: scale(1.12);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes checkers-target-pulse {
+    0%,
+    100% {
+      transform: scale(0.9);
+      opacity: 0.72;
+    }
+    50% {
+      transform: scale(1.12);
+      opacity: 1;
+    }
+  }
+  @keyframes checkers-trophy-pop {
+    0% {
+      transform: scale(0.55) rotate(-14deg);
+    }
+    55% {
+      transform: scale(1.16) rotate(5deg);
+    }
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+  }
+  @keyframes checkers-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, -0.9rem, 0) rotate(0deg);
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--confetti-drift, 0px), 5.2rem, 0)
+        rotate(var(--confetti-spin, 180deg));
+    }
+  }
+
+  /* Splash screen ambient wash: chess emerald + the Ludo corners + Checkers. */
   .splash-wash {
     background-image:
       radial-gradient(
@@ -1730,7 +2218,24 @@
         52rem 30rem at 50% 112%,
         color-mix(in srgb, var(--ludo-blue) 9%, transparent),
         transparent 62%
+      ),
+      radial-gradient(
+        44rem 26rem at 96% 96%,
+        color-mix(in srgb, var(--checkers-red) 9%, transparent),
+        transparent 62%
       );
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .checkers-board-frame,
+    .checkers-piece,
+    .checkers-piece.is-moved,
+    .checkers-square.is-target.is-active-target::before,
+    .checkers-result-trophy,
+    .checkers-confetti-piece {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

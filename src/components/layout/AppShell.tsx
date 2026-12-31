@@ -25,6 +25,7 @@ import {
   Gamepad2,
   BookOpen,
   LayoutGrid,
+  CircleDot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -77,6 +78,14 @@ const CHESS_NAV_GROUPS: NavGroup[] = [
     label: "Customise",
     items: [{ href: "/board-studio", label: "Board Studio", icon: Palette }],
   },
+  {
+    label: "Explore games",
+    items: [
+      { href: "/", label: "All games", icon: LayoutGrid },
+      { href: "/checkers", label: "Checkers", icon: CircleDot },
+      { href: "/ludo", label: "Ludo", icon: Dices },
+    ],
+  },
 ];
 
 /** Ludo gets its own shell; "All games" returns to the splash picker. */
@@ -97,6 +106,30 @@ const LUDO_NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/", label: "All games", icon: LayoutGrid },
       { href: "/dashboard", label: "Chess", icon: Swords },
+      { href: "/checkers", label: "Checkers", icon: CircleDot },
+    ],
+  },
+];
+
+/** Checkers gets its own shell; "All games" returns to the splash picker. */
+const CHECKERS_NAV_GROUPS: NavGroup[] = [
+  {
+    items: [{ href: "/checkers", label: "Checkers Home", icon: CircleDot }],
+  },
+  {
+    label: "Play",
+    items: [
+      { href: "/checkers/play", label: "Local table", icon: Gamepad2 },
+      { href: "/checkers/multiplayer", label: "Multiplayer", icon: Users },
+      { href: "/checkers/rules", label: "Rules", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Switch game",
+    items: [
+      { href: "/", label: "All games", icon: LayoutGrid },
+      { href: "/dashboard", label: "Chess", icon: Swords },
+      { href: "/ludo", label: "Ludo", icon: Dices },
     ],
   },
 ];
@@ -106,17 +139,28 @@ const CHESS_NAV_FOOTER: NavItem[] = [
 ];
 
 /**
- * Active-state rule. `/` (the game picker) and `/ludo` (the Ludo overview)
- * are exact matches so they do not stay lit on every child route; the other
+ * Active-state rule. `/`, `/ludo`, `/checkers` and `/dashboard` are exact
+ * matches so overview pages do not stay lit on every child route; the other
  * entries keep the original prefix behaviour (`/games/123` lights "My Games").
  */
 function isActive(pathname: string, href: string): boolean {
-  if (href === "/" || href === "/ludo") return pathname === href;
+  if (
+    href === "/" ||
+    href === "/ludo" ||
+    href === "/checkers" ||
+    href === "/dashboard"
+  ) {
+    return pathname === href;
+  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 function isLudoPath(pathname: string): boolean {
   return pathname === "/ludo" || pathname.startsWith("/ludo/");
+}
+
+function isCheckersPath(pathname: string): boolean {
+  return pathname === "/checkers" || pathname.startsWith("/checkers/");
 }
 
 /** Compact top-bar label; the page's own `PageHeader` remains the real h1. */
@@ -129,6 +173,14 @@ function pageLabel(pathname: string): string {
     if (/^\/ludo\/rules/.test(pathname)) return "Rules";
     if (pathname === "/ludo") return "Ludo";
     return "Ludo";
+  }
+  if (isCheckersPath(pathname)) {
+    if (/^\/checkers\/room\/[^/]+/.test(pathname)) return "Game room";
+    if (/^\/checkers\/play/.test(pathname)) return "Local table";
+    if (/^\/checkers\/multiplayer/.test(pathname)) return "Multiplayer";
+    if (/^\/checkers\/rules/.test(pathname)) return "Rules";
+    if (pathname === "/checkers") return "Checkers";
+    return "Checkers";
   }
   if (/^\/multiplayer\/[^/]+/.test(pathname)) return "Game room";
   if (/^\/multiplayer\/join/.test(pathname)) return "Join game";
@@ -361,9 +413,15 @@ function AppChrome({
   const toggleFocusMode = useSettings((s) => s.toggleFocusMode);
 
   const ludo = isLudoPath(pathname);
-  const navGroups = ludo ? LUDO_NAV_GROUPS : CHESS_NAV_GROUPS;
-  const footerItems = ludo ? [] : CHESS_NAV_FOOTER;
-  const brandHref = ludo ? "/ludo" : "/dashboard";
+  const checkers = isCheckersPath(pathname);
+  const gameShell = ludo || checkers;
+  const navGroups = ludo
+    ? LUDO_NAV_GROUPS
+    : checkers
+      ? CHECKERS_NAV_GROUPS
+      : CHESS_NAV_GROUPS;
+  const footerItems = gameShell ? [] : CHESS_NAV_FOOTER;
+  const brandHref = "/";
   const label = pageLabel(pathname);
 
   // Persisted layout preferences are applied as classes on <html> after mount
@@ -563,7 +621,7 @@ function AppChrome({
 
           {/* Breadcrumb: root › [game ›] current page */}
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5">
-            {ludo ? (
+            {gameShell ? (
               <>
                 <Link
                   href="/"
@@ -576,10 +634,10 @@ function AppChrome({
                   className="hidden size-3.5 shrink-0 text-dim sm:block"
                 />
                 <Link
-                  href="/ludo"
+                  href={ludo ? "/ludo" : "/checkers"}
                   className="hidden text-sm text-dim transition-colors hover:text-foreground sm:inline"
                 >
-                  Ludo
+                  {ludo ? "Ludo" : "Checkers"}
                 </Link>
                 <ChevronRight
                   aria-hidden="true"
