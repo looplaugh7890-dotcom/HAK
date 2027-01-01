@@ -27,6 +27,7 @@ import {
   LayoutGrid,
   CircleDot,
   Layers,
+  Paintbrush,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -86,6 +87,7 @@ const CHESS_NAV_GROUPS: NavGroup[] = [
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/ludo", label: "Ludo", icon: Dices },
       { href: "/uno", label: "UNO", icon: Layers },
+      { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
     ],
   },
 ];
@@ -110,6 +112,7 @@ const LUDO_NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard", label: "Chess", icon: Swords },
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/uno", label: "UNO", icon: Layers },
+      { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
     ],
   },
 ];
@@ -134,6 +137,7 @@ const CHECKERS_NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard", label: "Chess", icon: Swords },
       { href: "/ludo", label: "Ludo", icon: Dices },
       { href: "/uno", label: "UNO", icon: Layers },
+      { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
     ],
   },
 ];
@@ -158,6 +162,32 @@ const UNO_NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard", label: "Chess", icon: Swords },
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/ludo", label: "Ludo", icon: Dices },
+      { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
+    ],
+  },
+];
+
+/** DoodleRush gets its own shell (D29); "All games" returns to the picker. */
+const DOODLE_NAV_GROUPS: NavGroup[] = [
+  {
+    items: [
+      { href: "/games/doodlerush", label: "DoodleRush Home", icon: Paintbrush },
+    ],
+  },
+  {
+    label: "Learn",
+    items: [
+      { href: "/games/doodlerush/rules", label: "Rules", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Switch game",
+    items: [
+      { href: "/", label: "All games", icon: LayoutGrid },
+      { href: "/dashboard", label: "Chess", icon: Swords },
+      { href: "/checkers", label: "Checkers", icon: CircleDot },
+      { href: "/ludo", label: "Ludo", icon: Dices },
+      { href: "/uno", label: "UNO", icon: Layers },
     ],
   },
 ];
@@ -197,6 +227,13 @@ function isUnoPath(pathname: string): boolean {
   return pathname === "/uno" || pathname.startsWith("/uno/");
 }
 
+function isDoodlePath(pathname: string): boolean {
+  return (
+    pathname === "/games/doodlerush" ||
+    pathname.startsWith("/games/doodlerush/")
+  );
+}
+
 /** Compact top-bar label; the page's own `PageHeader` remains the real h1. */
 function pageLabel(pathname: string): string {
   if (pathname === "/") return "Home";
@@ -223,6 +260,11 @@ function pageLabel(pathname: string): string {
     if (/^\/uno\/rules/.test(pathname)) return "Rules";
     if (pathname === "/uno") return "UNO";
     return "UNO";
+  }
+  if (isDoodlePath(pathname)) {
+    if (/^\/games\/doodlerush\/room\/[^/]+/.test(pathname)) return "Game room";
+    if (/^\/games\/doodlerush\/rules/.test(pathname)) return "Rules";
+    return "DoodleRush";
   }
   if (/^\/multiplayer\/[^/]+/.test(pathname)) return "Game room";
   if (/^\/multiplayer\/join/.test(pathname)) return "Join game";
@@ -457,14 +499,31 @@ function AppChrome({
   const ludo = isLudoPath(pathname);
   const checkers = isCheckersPath(pathname);
   const uno = isUnoPath(pathname);
-  const gameShell = ludo || checkers || uno;
+  const doodle = isDoodlePath(pathname);
+  const gameShell = ludo || checkers || uno || doodle;
   const navGroups = ludo
     ? LUDO_NAV_GROUPS
     : checkers
       ? CHECKERS_NAV_GROUPS
       : uno
         ? UNO_NAV_GROUPS
-        : CHESS_NAV_GROUPS;
+        : doodle
+          ? DOODLE_NAV_GROUPS
+          : CHESS_NAV_GROUPS;
+  const gameHref = ludo
+    ? "/ludo"
+    : checkers
+      ? "/checkers"
+      : uno
+        ? "/uno"
+        : "/games/doodlerush";
+  const gameName = ludo
+    ? "Ludo"
+    : checkers
+      ? "Checkers"
+      : uno
+        ? "UNO"
+        : "DoodleRush";
   const footerItems = gameShell ? [] : CHESS_NAV_FOOTER;
   const brandHref = "/";
   const label = pageLabel(pathname);
@@ -679,10 +738,10 @@ function AppChrome({
                   className="hidden size-3.5 shrink-0 text-dim sm:block"
                 />
                 <Link
-                  href={ludo ? "/ludo" : checkers ? "/checkers" : "/uno"}
+                  href={gameHref}
                   className="hidden text-sm text-dim transition-colors hover:text-foreground sm:inline"
                 >
-                  {ludo ? "Ludo" : checkers ? "Checkers" : "UNO"}
+                  {gameName}
                 </Link>
                 <ChevronRight
                   aria-hidden="true"

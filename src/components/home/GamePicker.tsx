@@ -10,6 +10,7 @@ import {
   Dices,
   Layers,
   MessageCircle,
+  Paintbrush,
   Sparkles,
   Swords,
   Trophy,
@@ -17,7 +18,9 @@ import {
 import { CheckersBoard } from "@/components/checkers/CheckersBoard";
 import { LudoBoard } from "@/components/ludo/LudoBoard";
 import { UnoPreview } from "@/components/uno/UnoPreview";
+import { DoodlePreview } from "@/components/doodlerush/DoodlePreview";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { readLastDoodleRoom } from "@/lib/doodlerush/client";
 import { readLastCheckersRoom } from "@/lib/checkers/client";
 import { createCheckersGame } from "@/lib/checkers/engine";
 import { readLastLudoRoom } from "@/lib/ludo/client";
@@ -26,11 +29,12 @@ import { readLastUnoRoom } from "@/lib/uno/client";
 import type { LudoPlayer } from "@/lib/ludo/types";
 
 /**
- * Entry splash (D22/D27/D28): pick a game. Four cards — Chess keeps its
+ * Entry splash (D22/D27/D28/D29): pick a game. Five cards — Chess keeps its
  * existing dashboard at `/dashboard`, Ludo opens its own shell at `/ludo`,
- * Checkers at `/checkers` and UNO at `/uno`. Board visuals are the real
- * renderers with a fresh or preview position, so the splash and the tables
- * agree on every line and piece.
+ * Checkers at `/checkers`, UNO at `/uno` and DoodleRush at
+ * `/games/doodlerush`. Board visuals are the real renderers with a fresh or
+ * preview position, so the splash and the tables agree on every line and
+ * piece.
  */
 
 const subscribeNever = () => () => {};
@@ -59,6 +63,12 @@ const UNO_FEATURES = [
   "Live rooms & voice",
 ] as const;
 
+const DOODLE_FEATURES = [
+  "2–10 real players",
+  "Live drawing canvas",
+  "Private invite rooms",
+] as const;
+
 const DEMO_PLAYERS: LudoPlayer[] = [
   { color: "red", name: "Red", isBot: false },
   { color: "green", name: "Green", isBot: false },
@@ -85,6 +95,11 @@ export function GamePicker() {
   const lastUnoRoom = useSyncExternalStore(
     subscribeNever,
     readLastUnoRoom,
+    () => null,
+  );
+  const lastDoodleRoom = useSyncExternalStore(
+    subscribeNever,
+    readLastDoodleRoom,
     () => null,
   );
 
@@ -123,19 +138,20 @@ export function GamePicker() {
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.07] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
             <Sparkles className="size-3" aria-hidden="true" />
-            Four classic games, one home
+            Five games, one home
           </span>
           <h1 className="mt-4 text-balance text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]">
             Choose your table.
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
+          <p className="mx-auto mt-3 max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
             Sharpen your chess with Stockfish and mate puzzles, roll the dice
-            for a full Ludo night, jump your way across a Checkers board, or
-            call UNO with up to ten seats. Pick a game to begin.
+            for a full Ludo night, jump your way across a Checkers board, call
+            UNO with up to ten seats, or open a private DoodleRush room and
+            race to guess each other&apos;s drawings. Pick a game to begin.
           </p>
         </div>
 
-        <div className="mx-auto mt-8 grid w-full max-w-6xl gap-4 sm:mt-10 md:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+        <div className="mx-auto mt-8 grid w-full max-w-6xl gap-4 sm:mt-10 sm:grid-cols-2 xl:grid-cols-3 xl:gap-5">
           {/* Chess card */}
           <Link
             href="/dashboard"
@@ -378,6 +394,68 @@ export function GamePicker() {
               </span>
             </div>
           </Link>
+
+          {/* DoodleRush card */}
+          <Link
+            href="/games/doodlerush"
+            className="group panel panel-hover relative flex min-h-[22rem] flex-col overflow-hidden rounded-3xl p-6 outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 sm:p-7"
+            aria-label="Play DoodleRush — open the DoodleRush lobby"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[var(--doodle-coral)]/10 blur-3xl"
+            />
+
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="grid size-9 place-items-center rounded-xl border border-primary/25 bg-primary/[0.08] text-primary">
+                  <Paintbrush className="size-4" aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
+                  DoodleRush
+                </span>
+              </div>
+              <span className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                New
+              </span>
+            </div>
+
+            <div className="relative mt-4 flex flex-1 flex-col gap-5">
+              <div className="min-w-0">
+                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[1.7rem]">
+                  DoodleRush
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  Real-time draw and guess for 2–10 real people in a private
+                  room — a shared canvas, private words, progressive hints and
+                  server-scored turns. No bots, ever.
+                </p>
+              </div>
+              <div className="pointer-events-none mx-auto w-48 shrink-0 self-center sm:w-52">
+                <DoodlePreview />
+              </div>
+            </div>
+
+            <div className="relative mt-auto pt-5">
+              <ul className="flex flex-wrap gap-1.5">
+                {DOODLE_FEATURES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                Open DoodleRush
+                <ArrowRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+          </Link>
         </div>
 
         <div className="mx-auto mt-7 flex w-full max-w-5xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground">
@@ -396,7 +474,10 @@ export function GamePicker() {
           </span>
         </div>
 
-        {lastLudoRoom || lastCheckersRoom || lastUnoRoom ? (
+        {lastLudoRoom ||
+        lastCheckersRoom ||
+        lastUnoRoom ||
+        lastDoodleRoom ? (
           <div className="mx-auto mt-6 flex flex-wrap items-center justify-center gap-2.5">
             {lastLudoRoom ? (
               <Link
@@ -434,12 +515,25 @@ export function GamePicker() {
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             ) : null}
+            {lastDoodleRoom ? (
+              <Link
+                href={`/games/doodlerush/room/${lastDoodleRoom}`}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                Return to your last DoodleRush room
+                <span className="font-mono font-semibold tracking-[0.18em] text-foreground">
+                  {lastDoodleRoom}
+                </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </div>
 
       <footer className="relative mx-auto w-full max-w-6xl px-5 pb-6 text-center text-[11px] text-dim lg:px-8">
-        HAK — Horse and King · Chess, Ludo, Checkers and UNO, built for focus.
+        HAK — Horse and King · Chess, Ludo, Checkers, UNO and DoodleRush,
+        built for focus.
       </footer>
     </main>
   );

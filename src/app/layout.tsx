@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s · HAK",
   },
   description:
-    "Play, import, analyse and customise chess games with real Stockfish analysis — and play Ludo, Checkers and UNO with friends and bots.",
+    "Play, import, analyse and customise chess games with real Stockfish analysis — and play Ludo, Checkers, UNO, or a private live game of DoodleRush draw-and-guess with friends.",
 };
 
 export default function RootLayout({

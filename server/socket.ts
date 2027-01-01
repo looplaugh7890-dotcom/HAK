@@ -75,6 +75,8 @@ import {
 import { attachLudo } from "./ludo";
 import { attachCheckers } from "./checkers";
 import { attachUno } from "./uno";
+import { attachDoodleRush } from "./doodlerush";
+import { DoodleRushGameHistory } from "@/models/DoodleRushGameHistory";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -825,6 +827,24 @@ async function main(): Promise<void> {
   // UNO runs on `/uno`: 2-10 seats (humans and bots), per-viewer redacted
   // hands, server-authoritative rules, ephemeral chat and WebRTC voice relay.
   attachUno(io);
+  // DoodleRush runs on `/doodlerush` (D29): private invite rooms for 2-10
+  // real players, server-authoritative guessing/scoring/timers and stroke
+  // sync. Finished matches are mirrored to Mongo when a database is set.
+  attachDoodleRush(io, {
+    onMatchFinished: async (record) => {
+      if (!isDatabaseConfigured()) return;
+      try {
+        await connectDB();
+        await DoodleRushGameHistory.updateOne(
+          { gameId: record.gameId },
+          { $setOnInsert: record },
+          { upsert: true },
+        );
+      } catch (error) {
+        console.error("[doodlerush] Could not persist match history", error);
+      }
+    },
+  });
 
   io.on("connection", (socket) => {
     const auth = socket.handshake.auth as Record<string, unknown>;

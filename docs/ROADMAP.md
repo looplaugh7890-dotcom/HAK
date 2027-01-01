@@ -345,6 +345,46 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - [ ] UNO room/chat persistence or multi-replica support — **todo**
       (intentionally in-memory for now)
 
+## DoodleRush — **done** (D29)
+
+- [x] Multiplayer-only real-time drawing and guessing: no bots, no AI
+      opponents, no local/single-player mode; private invite rooms for 2–10
+      real players (11th join rejected, 2 needed to start)
+- [x] `/doodlerush` namespace (`server/doodlerush.ts`): in-memory rooms with
+      TTL sweeps, hashed invitation + seat tokens, lobby ready/kick/close/
+      leave/host migration, host-editable settings with server validation,
+      custom words (count-only in public view), randomized turn order with
+      per-round rotation, `choosing → drawing → turn-results → finished`,
+      auto-pick at timeout and drawer-skip grace
+- [x] Server-authoritative guessing, hints, timers, scoring (guesser
+      `max(50, round(1000 * remaining/duration))`, drawer `100` per correct
+      guesser), guessed-player lockout, drawer chat filter, exact/alias
+      case-insensitive matching, rate limits and message reports; secret word
+      and word choices redacted per viewer; new match clears chat
+- [x] Canvas: logical 1200×800, pointer events (mouse/touch/pen), brush,
+      eraser, whole-canvas fill, undo/redo/clear with confirm, size slider,
+      13-colour palette + custom picker, B/E shortcuts; stroke-based Socket.IO
+      protocol with batching, sequence/duplicate protection and full snapshots
+      for late join/reconnect
+- [x] UI (`src/components/doodlerush/`): landing/create/join, lobby,
+      desktop 3-column and mobile canvas-first game screen, final leaderboard
+      with rematch/back-to-lobby, rules page; DoodleRush card in the `/` picker
+      and shell nav/breadcrumb/switch links
+- [x] Mongo models (`DoodleRushRoom`, `DoodleRushGame`, `DoodleRushGameHistory`,
+      `DoodleRushWord`); finished matches persisted via `onMatchFinished`
+- [x] Tests: `tests/doodlerush.test.ts` (29) and
+      `tests/doodlerush-socket.test.ts` (11 integration tests); verified with
+      `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` and a
+      headless multi-tab desktop/mobile live run (create, invite copy, reload
+      reclaim, gates, matches, rematch, canvas sync/resync, chat/report/mute,
+      leave/rejoin, kick, close)
+- [ ] DoodleRush rooms/chat persistence across socket restarts or multiple
+      replicas — **todo** (intentionally in-memory; match history only is
+      persisted)
+- [ ] Region-limited bucket fill, DoodleRush voice chat or spectator mode —
+      **todo** (fill floods the whole canvas; no voice/spectators by design
+      so far)
+
 ---
 
 ## Known honest gaps

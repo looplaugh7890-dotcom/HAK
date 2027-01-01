@@ -591,7 +591,7 @@ describe("UNO socket: rooms and seats", () => {
 
   test("empty rooms survive briefly for reclaim, then the sweep evicts them; maxRooms is enforced", async () => {
     await withUno(
-      { emptyRoomTtlMs: 80, sweepIntervalMs: 10, ...QUIET_TIMERS },
+      { emptyRoomTtlMs: 500, sweepIntervalMs: 10, ...QUIET_TIMERS },
       async ({ connect, uno }) => {
         const host = await connect();
         const { code, token } = codeFrom(

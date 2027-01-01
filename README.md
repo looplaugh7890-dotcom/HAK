@@ -4,12 +4,16 @@ A multi-game platform: chess (play, PGN import and library, Stockfish
 analysis with move classification, bots, puzzles and private 1v1 multiplayer)
 Ludo (2–4 players, bots, local pass-and-play and private live rooms with text
 and voice chat), Checkers (English draughts with mandatory captures, chained
-multi-jumps, king promotion, bots and live rooms with chat and voice) and UNO
+multi-jumps, king promotion, bots and live rooms with chat and voice), UNO
 (2–10 players, bots, local pass-and-play, live rooms with chat and voice and a
-poker-table POV) — dark-first, board-first. (Formerly ChessVerse; internal keys
-such as the `chessverse_owner` cookie, `chessverse-settings`,
-`chessverse_ludo_stats`, `chessverse_checkers_*` and `chessverse_uno_*` storage
-keys are kept stable so existing sessions and saved preferences keep working.)
+poker-table POV) and DoodleRush (multiplayer-only real-time drawing and
+guessing for 2–10 real players in private invite rooms, with a synced canvas,
+server-authoritative guessing, hints, timers and scoring) — dark-first,
+board-first. (Formerly ChessVerse; internal keys such as the
+`chessverse_owner` cookie, `chessverse-settings`, `chessverse_ludo_stats`,
+`chessverse_checkers_*`, `chessverse_uno_*` and `chessverse_doodlerush_*`
+storage keys are kept stable so existing sessions and saved preferences keep
+working.)
 
 **Status:** Phases 1–5 complete for chess (local play, theming, sound,
 dashboard, PGN import/library, Stockfish analysis with move classification,
@@ -36,7 +40,10 @@ and WebRTC voice, and a poker-table POV with the viewer anchored at the bottom
 and opponents around the oval felt) is in (D28), alongside chess
 classification v3 — win-probability-loss thresholds, real sacrifice/save
 evidence for Brilliant and Great, same-depth MultiPV filtering and a validated
-opening book (also D28).
+opening book (also D28). DoodleRush — multiplayer-only real-time drawing and
+guessing with private invite rooms for 2–10 real players, a synchronized
+canvas, server-authoritative guessing/hints/timers/scoring and a DoodleRush
+card in the `/` splash — is in (D29).
 Phase 6 (polish/deployment) is not built yet; unfinished items say so on
 screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -90,7 +97,7 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`); the socket host must use the **same** value |
   | `AUTH_URL` | yes | public site URL, e.g. `https://hak.example.com` |
   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | optional | Google OAuth credentials; redirect URI `https://<your-domain>/api/auth/callback/google` |
-  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo, Checkers and UNO rooms) |
+  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo, Checkers, UNO and DoodleRush rooms) |
   | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo, Checkers and UNO voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
 
   `NEXT_PUBLIC_SOCKET_URL` and the optional TURN variables are inlined at
@@ -102,13 +109,15 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
   dashboard, settings and replay, plus the local Ludo, Checkers and UNO
-  tables. For full live multiplayer (chess, Ludo, Checkers and UNO rooms with
-  chat/voice signalling), host only the Socket.IO server on a Railway Free
-  service (guide below) and point `NEXT_PUBLIC_SOCKET_URL` at it — cross-domain
-  auth works through short-lived signed socket tickets (D16), so Hostinger
-  cookies never need to reach Railway; Ludo, Checkers and UNO rooms need no
-  account and use the same server. Without a reachable socket server the room
-  UIs honestly report that live play is unavailable.
+  tables. For full live multiplayer (chess, Ludo, Checkers, UNO and DoodleRush
+  rooms with chat/voice signalling), host only the Socket.IO server on a
+  Railway Free service (guide below) and point `NEXT_PUBLIC_SOCKET_URL` at it
+  — cross-domain auth works through short-lived signed socket tickets (D16),
+  so Hostinger cookies never need to reach Railway; Ludo, Checkers, UNO and
+  DoodleRush rooms need no account and use the same server. DoodleRush is
+  multiplayer-only and has no local table, so it requires the socket server.
+  Without a reachable socket server the room UIs honestly report that live
+  play is unavailable.
 
 ## Live multiplayer: Hostinger web + Railway Free socket
 
@@ -212,8 +221,10 @@ src/
                        ludo/play + ludo/multiplayer + ludo/room/[code] +
                        ludo/rules, checkers + checkers/play +
                        checkers/multiplayer + checkers/room/[code] +
-                       checkers/rules, and uno + uno/play + uno/multiplayer +
-                       uno/room/[code] + uno/rules
+                       checkers/rules, uno + uno/play + uno/multiplayer +
+                       uno/room/[code] + uno/rules, and
+                       games/doodlerush + games/doodlerush/room/[code] +
+                       games/doodlerush/rules
   components/
     analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
                        ClassificationBadge
@@ -222,9 +233,13 @@ src/
                        PlayerCard, pieces/geometry (four original 45x45 SVG
                        families: classic, staunton, neo, tournament)
     games/             GameReplay, DeleteGameButton
-    home/              GamePicker (splash cards for Chess, Ludo, Checkers and UNO)
+    home/              GamePicker (splash cards for Chess, Ludo, Checkers, UNO
+                       and DoodleRush)
     import/            ImportForm (live PGN preview)
     layout/            AppShell, ThemeToggle, PhaseNotice
+    doodlerush/        DoodleLobby, DoodleRoomClient, DoodleRoomScreens,
+                       DoodleLobbyScreen, DoodleGameScreen, DoodleCanvas,
+                       DoodleChat, DoodleSettings, DoodleAvatar, DoodlePreview
     uno/               UnoBoard (poker-table POV), UnoHand (fanned dock),
                        UnoCard, UnoPlayers, UnoPreview, UnoTurnCard,
                        UnoResultCard, UnoChatPanel, UnoVoicePanel,
@@ -267,20 +282,27 @@ src/
                        protocol, validation, client (socket + storage helpers)
     uno/               types, engine (108-card UNO rules), bot, sounds,
                        protocol, validation, client (socket + storage helpers)
+    doodlerush/        types, words (word bank + normalization + hints),
+                       protocol, validation, scoring, drawing, client
     chess/             game, pgn, openings, themes, piece-sets, material,
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
-                       BoardTheme, UserSettings (indexes in schema)
+                       BoardTheme, UserSettings, DoodleRushRoom,
+                       DoodleRushGame, DoodleRushGameHistory,
+                       DoodleRushWord (indexes in schema)
   stores/              game-store (chess state), settings-store (persisted),
                        bot-store (serialisable bot configuration only),
                        puzzle-store (persisted `chessverse-puzzles` progress),
                        ludo-store (local `chessverse_ludo_stats` + name),
                        checkers-store (local `chessverse_checkers_stats` + name),
-                       uno-store (local `chessverse_uno_stats` + name)
-server/                socket.ts — standalone Socket.IO room server (D12/D22/D27/D28);
+                       uno-store (local `chessverse_uno_stats` + name),
+                       doodlerush-store (remembered name/avatar)
+server/                socket.ts — standalone Socket.IO room server (D12/D22/D27/D28/D29);
                        ludo.ts — `/ludo` namespace (rooms, bots, chat, voice relay);
                        checkers.ts — `/checkers` namespace (rooms, bots, chat, voice relay);
-                       uno.ts — `/uno` namespace (rooms, bots, chat, voice relay)
+                       uno.ts — `/uno` namespace (rooms, bots, chat, voice relay);
+                       doodlerush.ts — `/doodlerush` namespace (private invite rooms,
+                       drawing sync, server-authoritative guessing/scoring)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
                        engine-worker-loader.js (wasm MIME fallback wrapper),
                        generate-sounds.mjs, api-smoke.mjs, socket-smoke.mjs
@@ -698,6 +720,81 @@ change, stop or unmount.
   again before deriving the margin). The curated opening book was expanded
   and every line is validated for legality and canonical SAN by
   `tests/openings.test.ts`. Full contract: [`docs/CLASSIFICATION.md`](docs/CLASSIFICATION.md).
+
+## DoodleRush (D29)
+
+- **Multiplayer-only:** real people in private invite rooms; there are no
+  bots, no AI opponents, no fake players and no local single-player mode.
+  Rooms hold 2–10 players including the host (an 11th join is rejected) and
+  the host can start with 2+ active players. Routes are `/games/doodlerush`
+  (landing: profile, create room with settings/custom words, join, last-room
+  link), `/games/doodlerush/room/[code]` (lobby → game → final leaderboard,
+  with `?invite=<token>`) and `/games/doodlerush/rules`.
+- **Private invitations:** creating a room returns a copyable
+  `…/games/doodlerush/room/<CODE>?invite=<token>` link. The server stores only
+  SHA-256 hashes of the invitation and per-seat tokens; a bare room code only
+  works in a browser that already holds a seat/invitation token, otherwise the
+  landing page shows a preview explaining the room is private and needs the
+  full link. Seat tokens in `sessionStorage`
+  (`chessverse_doodlerush_token_<CODE>`) reclaim a seat after refresh and
+  reconnect; the last room is remembered under `chessverse_doodlerush_last_room`.
+- **Lobby and settings:** room name, avatars, host/ready/away badges,
+  `N/10 players`, invite copy, ready toggle, host-only kick/close (both
+  confirmed) and leave/rejoin, with host migration if the host stays
+  disconnected for 30s. Host-editable settings validated on the server:
+  rounds 1–5 (default 3), drawing time 30/45/60/80/100/120s (default 80),
+  word choices 2–4 (default 3), hints 0–3, difficulty
+  easy/medium/hard/mixed, categories (animals, food, objects, technology,
+  sports, movies & entertainment, places, nature, professions, everyday
+  activities, mixed) and optional deduped custom words (the public view only
+  exposes the custom-word count).
+- **Turns and secrecy:** each match shuffles the initial turn order and every
+  player draws once per round, with each round's start rotated
+  (`A B C D` → `B C D A`). The drawer privately picks one of the offered words
+  (server auto-picks at the deadline); guessers see a masked pattern and
+  category, never the word. The server owns the countdown; a disconnected
+  drawer is skipped after 12s. When every eligible guesser has guessed
+  correctly the turn ends early, results reveal the word for 5s, then the
+  next turn or final leaderboard begins.
+- **Guessing, chat and scoring:** Enter submits guesses; matching is
+  case-insensitive normalized exact match or alias (no fuzzy partials).
+  Wrong guesses appear in chat, correct ones announce the player without
+  revealing the word, and guessed players are locked out of chat/guessing
+  until the turn ends. The drawer cannot post the secret word, messages can
+  be reported to the host, and notifications can be muted locally. Scores are
+  computed only on the server: guessers earn
+  `max(50, round(1000 × remainingMs / durationMs))`, the drawer earns 100 per
+  correct guesser. Final results show the winner, rankings, best drawer,
+  fastest guess and turns completed; a rematch or return to lobby is
+  host-only. Starting a new match clears the chat log so previously revealed
+  words cannot leak into a rematch.
+- **Canvas sync (`src/lib/doodlerush/drawing.ts`):** a logical 1200×800
+  canvas drawn with Canvas 2D, normalized points, mouse/touch/pen pointer
+  input, brush, eraser, fill bucket, undo, redo, clear (confirmed), a
+  brush-size slider, 13 preset colours plus a custom colour picker and `B`/`E`
+  shortcuts. Strokes travel as `doodle:draw-begin` / `doodle:draw-points`
+  (batched up to 64 points) / `doodle:draw-end` with stroke ids,
+  sequence/duplicate protection and server-side caps (400 undo steps, 1600
+  ops/turn, 4000 points/stroke); fill/undo/redo/clear broadcast a full
+  snapshot (`doodle:draw-sync`) and late joiners or reconnecting tabs get the
+  same snapshot from `doodle:join`.
+- **Server and models:** `server/doodlerush.ts` attaches the `/doodlerush`
+  Socket.IO namespace (wired in `server/socket.ts`) with in-memory rooms,
+  TTL sweeps (empty rooms expire after 3 minutes), authoritative state
+  machines and acknowledgements; completed matches are mirrored through
+  `onMatchFinished` to `DoodleRushGameHistory` via Mongoose models
+  (`DoodleRushRoom`, `DoodleRushGame`, `DoodleRushGameHistory`,
+  `DoodleRushWord`). Match history is persisted; live rooms and chat are
+  ephemeral in one socket process and have no voice or spectator mode.
+- **UI and verification:** `src/components/doodlerush/` contains the landing,
+  lobby, settings, avatars, canvas, chat and game screens; desktop uses three
+  columns (scoreboard / stage / chat), tablet stacks the stage above the
+  scoreboard and chat, and mobile is canvas-first. The `/` game picker shows a
+  fifth DoodleRush card, and the shell adds nav, breadcrumb and switch links.
+  Tests: `tests/doodlerush.test.ts` (29 unit tests) and
+  `tests/doodlerush-socket.test.ts` (11 Socket.IO integration tests); verified
+  with `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` and a
+  headless multi-tab desktop/mobile live run across two matches.
 
 ## Licensing
 
