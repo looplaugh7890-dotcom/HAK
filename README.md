@@ -6,14 +6,16 @@ Ludo (2–4 players, bots, local pass-and-play and private live rooms with text
 and voice chat), Checkers (English draughts with mandatory captures, chained
 multi-jumps, king promotion, bots and live rooms with chat and voice), UNO
 (2–10 players, bots, local pass-and-play, live rooms with chat and voice and a
-poker-table POV) and DoodleRush (multiplayer-only real-time drawing and
+poker-table POV), DoodleRush (multiplayer-only real-time drawing and
 guessing for 2–10 real players in private invite rooms, with a synced canvas,
-server-authoritative guessing, hints, timers and scoring) — dark-first,
-board-first. (Formerly ChessVerse; internal keys such as the
+server-authoritative guessing, hints, timers and scoring) and Snakes & Ladders
+(classic 10×10 board for 2–4 players, bots, local play, live rooms with chat
+and voice, exact roll to finish, animated 3D dice and animated ladder/snake
+portals) — dark-first, board-first. (Formerly ChessVerse; internal keys such as the
 `chessverse_owner` cookie, `chessverse-settings`, `chessverse_ludo_stats`,
-`chessverse_checkers_*`, `chessverse_uno_*` and `chessverse_doodlerush_*`
-storage keys are kept stable so existing sessions and saved preferences keep
-working.)
+`chessverse_checkers_*`, `chessverse_uno_*`, `chessverse_doodlerush_*` and
+`chessverse_snake_stats` storage keys are kept stable so existing sessions
+and saved preferences keep working.)
 
 **Status:** Phases 1–5 complete for chess (local play, theming, sound,
 dashboard, PGN import/library, Stockfish analysis with move classification,
@@ -43,7 +45,10 @@ evidence for Brilliant and Great, same-depth MultiPV filtering and a validated
 opening book (also D28). DoodleRush — multiplayer-only real-time drawing and
 guessing with private invite rooms for 2–10 real players, a synchronized
 canvas, server-authoritative guessing/hints/timers/scoring and a DoodleRush
-card in the `/` splash — is in (D29).
+card in the `/` splash — is in (D29). Full Snakes & Ladders (classic 10×10
+serpentine board, exact roll to finish, ladders and snakes, six-roll bonus and
+three-six forfeit, 2–4 players with bots, local play, live rooms with chat
+and WebRTC voice, an animated 3D die and animated portal glides) is in (D30).
 Phase 6 (polish/deployment) is not built yet; unfinished items say so on
 screen instead of showing fake UI. See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -97,8 +102,8 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   | `AUTH_SECRET` | yes | long random secret (`openssl rand -base64 32`); the socket host must use the **same** value |
   | `AUTH_URL` | yes | public site URL, e.g. `https://hak.example.com` |
   | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | optional | Google OAuth credentials; redirect URI `https://<your-domain>/api/auth/callback/google` |
-  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo, Checkers, UNO and DoodleRush rooms) |
-  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo, Checkers and UNO voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
+  | `NEXT_PUBLIC_SOCKET_URL` | for multiplayer | `https://<railway-service>.up.railway.app` — public URL of the separately hosted Socket.IO server (chess, Ludo, Checkers, UNO, DoodleRush and Snakes & Ladders rooms) |
+  | `NEXT_PUBLIC_TURN_URL` / `NEXT_PUBLIC_TURN_USERNAME` / `NEXT_PUBLIC_TURN_CREDENTIAL` | optional | TURN relay for Ludo, Checkers, UNO and Snakes & Ladders voice chat on strict NATs; `NEXT_PUBLIC_TURN_URL` accepts comma-separated `turn:`/`turns:` URLs. Unset = STUN only |
 
   `NEXT_PUBLIC_SOCKET_URL` and the optional TURN variables are inlined at
   build time — change them, then redeploy. The Ludo voice relay itself needs
@@ -108,13 +113,15 @@ The app is a Next.js 16 Node.js server and deploys on Hostinger Web Apps
   and only allow one process/port per site, so `server/socket.ts` (Socket.IO)
   cannot run there. Everything else works on Hostinger: local Play, Analysis
   (Stockfish runs in the browser), PGN import/library, accounts, skins,
-  dashboard, settings and replay, plus the local Ludo, Checkers and UNO
-  tables. For full live multiplayer (chess, Ludo, Checkers, UNO and DoodleRush
-  rooms with chat/voice signalling), host only the Socket.IO server on a
-  Railway Free service (guide below) and point `NEXT_PUBLIC_SOCKET_URL` at it
+  dashboard, settings and replay, plus the local Ludo, Checkers, UNO and
+  Snakes & Ladders tables. For full live multiplayer (chess, Ludo, Checkers,
+  UNO, DoodleRush and Snakes & Ladders rooms with chat/voice signalling), host
+  only the Socket.IO server on a Railway Free service (guide below) and point
+  `NEXT_PUBLIC_SOCKET_URL` at it
   — cross-domain auth works through short-lived signed socket tickets (D16),
-  so Hostinger cookies never need to reach Railway; Ludo, Checkers, UNO and
-  DoodleRush rooms need no account and use the same server. DoodleRush is
+  so Hostinger cookies never need to reach Railway; Ludo, Checkers, UNO,
+  DoodleRush and Snakes & Ladders rooms need no account and use the same
+  server. DoodleRush is
   multiplayer-only and has no local table, so it requires the socket server.
   Without a reachable socket server the room UIs honestly report that live
   play is unavailable.
@@ -222,8 +229,11 @@ src/
                        ludo/rules, checkers + checkers/play +
                        checkers/multiplayer + checkers/room/[code] +
                        checkers/rules, uno + uno/play + uno/multiplayer +
-                       uno/room/[code] + uno/rules, and
-                       games/doodlerush + games/doodlerush/room/[code] +
+                       uno/room/[code] + uno/rules,
+                       snake-and-ladders + snake-and-ladders/play +
+                       snake-and-ladders/multiplayer +
+                       snake-and-ladders/room/[code] + snake-and-ladders/rules,
+                       and games/doodlerush + games/doodlerush/room/[code] +
                        games/doodlerush/rules
   components/
     analysis/          AnalysisWorkbench, AnalysisMoveTable, EvalBar,
@@ -233,8 +243,8 @@ src/
                        PlayerCard, pieces/geometry (four original 45x45 SVG
                        families: classic, staunton, neo, tournament)
     games/             GameReplay, DeleteGameButton
-    home/              GamePicker (splash cards for Chess, Ludo, Checkers, UNO
-                       and DoodleRush)
+    home/              GamePicker (splash cards for Chess, Ludo, Checkers, UNO,
+                       DoodleRush and Snakes & Ladders)
     import/            ImportForm (live PGN preview)
     layout/            AppShell, ThemeToggle, PhaseNotice
     doodlerush/        DoodleLobby, DoodleRoomClient, DoodleRoomScreens,
@@ -253,11 +263,16 @@ src/
                        LudoTurnCard, LudoResultCard, ChatPanel, useLudoVoice,
                        VoicePanel, LudoLocalGame, LudoLobby, LudoRoomClient,
                        LudoOverview
+    snake/             SnakeBoard, SnakeDice, SnakePlayers, SnakeTurnCard,
+                       SnakeResultCard, ChatPanel, VoicePanel, useSnakeVoice,
+                       SnakeLocalGame, SnakeLobby, SnakeRoomClient,
+                       SnakeOverview
     multiplayer/       LobbyClient, JoinGate, RoomClock, LiveEval
     puzzles/           PuzzleTrainer (board + coaching rail), PuzzleSpotlight
     ui/                shadcn components (premium panel primitives)
   hooks/               useBoardTheme, useMoveSound, useMultiplayerRoom,
-                       useLudoSounds, useCheckersSounds, useUnoSounds
+                       useLudoSounds, useCheckersSounds, useUnoSounds,
+                       useSnakeSounds, useSnakeAnimator
   lib/
     mongodb.ts         cached connection + isDatabaseConfigured()
     auth.ts            Auth.js config (JWT sessions, Mongo adapter)
@@ -284,6 +299,9 @@ src/
                        protocol, validation, client (socket + storage helpers)
     doodlerush/        types, words (word bank + normalization + hints),
                        protocol, validation, scoring, drawing, client
+    snake/             types, board (10x10 serpentine layout + portal
+                       geometry), engine (rules), protocol, validation,
+                       client (socket + storage), sounds
     chess/             game, pgn, openings, themes, piece-sets, material,
                        classify (classification + accuracy), positions, uci-move
   models/              User, Game, GameAnalysis, MultiplayerGame,
@@ -296,11 +314,13 @@ src/
                        ludo-store (local `chessverse_ludo_stats` + name),
                        checkers-store (local `chessverse_checkers_stats` + name),
                        uno-store (local `chessverse_uno_stats` + name),
-                       doodlerush-store (remembered name/avatar)
-server/                socket.ts — standalone Socket.IO room server (D12/D22/D27/D28/D29);
+                       doodlerush-store (remembered name/avatar),
+                       snake-store (local `chessverse_snake_stats` + name)
+server/                socket.ts — standalone Socket.IO room server (D12/D22/D27/D28/D29/D30);
                        ludo.ts — `/ludo` namespace (rooms, bots, chat, voice relay);
                        checkers.ts — `/checkers` namespace (rooms, bots, chat, voice relay);
                        uno.ts — `/uno` namespace (rooms, bots, chat, voice relay);
+                       snake.ts — `/snake` namespace (rooms, bots, chat, voice relay);
                        doodlerush.ts — `/doodlerush` namespace (private invite rooms,
                        drawing sync, server-authoritative guessing/scoring)
 scripts/               install-engine.mjs (npm run engine), engine-check.mjs,
@@ -795,6 +815,88 @@ change, stop or unmount.
   `tests/doodlerush-socket.test.ts` (11 Socket.IO integration tests); verified
   with `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build` and a
   headless multi-tab desktop/mobile live run across two matches.
+
+## Snakes & Ladders (D30)
+
+- **Rules engine (`src/lib/snake/engine.ts`):** pure and shared by the browser,
+  helper driver and socket server. Classic 10×10 serpentine board numbered
+  1–100 with a dark Start tray for position 0. Up to four players (red, then
+  green, yellow, blue); players roll in seat order. A six grants another roll,
+  but three consecutive sixes forfeit the turn. Ladders and snakes resolve
+  once after each move (landing on a six-headed snake still grants the extra
+  roll, as does overshooting on a six; the overshoot itself leaves the token
+  in place). Exact roll is required to finish on 100. First player to 100
+  wins. `SnakeAction` records every roll/forfeit with dice, from, landing,
+  portal, to, skipped, extraTurn, next and won; `recentActions` is a ring of
+  the last 32 actions and `describeAction` produces the human-readable feed.
+- **Portals:** ladders `1→38, 4→14, 9→31, 21→42, 28→84, 36→44, 51→67, 71→91,
+  80→100`; snakes `16→6, 47→26, 49→11, 56→53, 62→19, 64→60, 87→24, 93→73,
+  95→75, 98→78`. `SNAKE_PORTAL_GEOMETRY` and `samplePortal` define the bezier
+  curves (ladder rails/rungs, snake body with head at the ladder/start square)
+  used by both the SVG board overlay and the token glide.
+- **Local table (`/snake-and-ladders/play`):** 2–4 seats, Red is always you;
+  every other seat toggles human (pass-and-play) or a bot (Rattler, Mamba,
+  Cobra, Viper). Bot pace is honest and selectable (`quick` 450 ms, `normal`
+  950 ms, `relaxed` 1500 ms). The single top dice band shows the active player
+  prompt and the 3D die; the side rail holds the turn card/action ticker, seat
+  cards and result card. Finished games are recorded once in `localStorage`
+  under `chessverse_snake_stats` (`totalGames`, `humanWins`, `botWins`,
+  `passAndPlay`), rendered by the overview.
+- **Animated board and dice (`SnakeBoard`, `SnakeDice`, `useSnakeAnimator`):**
+  - emerald/jungle frame around a pastel 4-tone 10×10 board, dark Start tray
+    and glossy colour-coded tokens (stacked when sharing a square);
+  - SVG ladders with glowing rails/rungs and snakes with eyes and gradient
+    bodies, plus a pulsed portal highlight when one is used;
+  - a CSS 3D die that tumbles 900 ms and settles with the true face, restarting
+    its bounce via alternating `toss-a`/`toss-b` classes; orientation map for
+    all six faces;
+  - `useSnakeAnimator` replays unseen actions in order: the token walks square
+    by square (70–120 ms per hop, 600 ms cap), then glides along the exact
+    ladder/snake curve via rAF `samplePortal` (560 ms ladder, 660 ms snake) and
+    fires one-shot board effects (`move`, `ladder`, `snake`, `skipped`,
+    `forfeit`, `win`). First snapshots, rematches and missed history snap
+    straight to the new state. `busy` gates rolling until replay completes.
+- **HUD and polish:** `SnakeTurnCard` shows whose turn it is, the last action
+  text and the recent action ticker; `SnakePlayers` shows seat colour, name,
+  Bot/You tags, square number and active-turn state; `SnakeResultCard` shows
+  final rankings, trophy pop and colour confetti with host-only Rematch or
+  local Play again / Change setup. Sounds (`src/lib/snake/sounds.ts`,
+  `useSnakeSounds`) derive strictly from state snapshots `{ rolls, winner }`:
+  dice, move, ladder, snake and win cues staggered across the replay and
+  respecting the shared move-sounds setting.
+- **Live rooms (`/snake-and-ladders/multiplayer`, `/snake-and-ladders/room/[code]`):**
+  no account needed. The creator hosts and takes the first seat; joiners fill
+  open seats up to four, later visitors watch as spectators. The lobby handles
+  2/3/4-seat rooms, host add/remove bots, start when 2+ seats are filled and
+  rematch; seat tokens in `sessionStorage` (`chessverse_snake_token_<CODE>`)
+  reclaim seats after refresh/reconnect. `server/snake.ts` attaches the `/snake`
+  Socket.IO namespace (wired once in `server/socket.ts`): in-memory rooms with
+  a TTL sweep, server-authoritative rolls through the shared engine, an
+  auto-roll driver for bots and away seats (defaults 1200/1400 ms), chat with
+  the last 50 messages in memory and a 500 ms per-socket rate limit, and a
+  WebRTC voice signaling relay (mesh, STUN by default, optional
+  `NEXT_PUBLIC_TURN_*`). Rooms/chat/voice are ephemeral in the single socket
+  process; live voice still needs a manual two-person microphone check.
+- **Routes, shell and splash:** `/snake-and-ladders` overview (hero, local
+  record, game modes, rules summary), `/snake-and-ladders/rules`, the routes
+  above, `Spline` branding icons, snake navigation/breadcrumb/labels and
+  switch-game links in `AppShell`, plus a sixth Snakes & Ladders card on `/`
+  with a real `SnakeBoard` preview and last-room link. All animations are
+  disabled under `prefers-reduced-motion`.
+- **Verification:** `tests/snake.test.ts` (board geometry, portal sampling,
+  turn order/extra rolls/forfeit/exact finish/portals, rankings, descriptions,
+  full random games, validation), `tests/snake-sounds.test.ts` (cue mapping)
+  and `tests/snake-socket.test.ts` (rooms/seats/reclaim/spectators, host bot
+  controls, leave/host transfer/TTL, server roll authority, bot/away drivers,
+  finish/rematch/reopen, chat rate limit/history, voice relay). Full
+  `npm test` (410/410, 101 suites), `npx tsc --noEmit`, `npm run lint` and
+  `npm run build` pass. Headless browser checks covered the sixth `/` card and
+  last-room link, overview (real local record), rules, local setup (2-4 seats
+  and pace), a full local game to the winner card (stats persisted, rematch
+  resets), a live room (host bot, start, roll, ladder/snake replay classes,
+  bot auto-roll, chat, spectator read-only view with chat replay, blocked-mic
+  voice message, finish/rematch, refresh seat reclaim), with no console
+  errors or horizontal overflow.
 
 ## Licensing
 

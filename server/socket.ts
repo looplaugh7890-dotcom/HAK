@@ -76,6 +76,7 @@ import { attachLudo } from "./ludo";
 import { attachCheckers } from "./checkers";
 import { attachUno } from "./uno";
 import { attachDoodleRush } from "./doodlerush";
+import { attachSnake } from "./snake";
 import { DoodleRushGameHistory } from "@/models/DoodleRushGameHistory";
 
 // ---------------------------------------------------------------------------
@@ -827,6 +828,9 @@ async function main(): Promise<void> {
   // UNO runs on `/uno`: 2-10 seats (humans and bots), per-viewer redacted
   // hands, server-authoritative rules, ephemeral chat and WebRTC voice relay.
   attachUno(io);
+  // Snakes & Ladders runs on `/snake`: 2-4 seats (humans and bots), a single
+  // roll command, server-owned dice, ephemeral chat and WebRTC voice relay.
+  attachSnake(io);
   // DoodleRush runs on `/doodlerush` (D29): private invite rooms for 2-10
   // real players, server-authoritative guessing/scoring/timers and stroke
   // sync. Finished matches are mirrored to Mongo when a database is set.

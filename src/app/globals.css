@@ -207,6 +207,20 @@
   --doodle-sky: #38bdf8;
   --doodle-sun: #fbbf24;
   --doodle-grape: #8b5cf6;
+
+  /* Snakes & Ladders table: emerald jungle frame and pastel tiles (D30) */
+  --snake-frame-a: #1f9d68;
+  --snake-frame-b: #0a4434;
+  --snake-frame-deep: #04261e;
+  --snake-paper: #f5f2e3;
+  --snake-ink: #1c2a22;
+  --snake-line: rgb(28 42 34 / 0.16);
+  --snake-tray-a: #0e3b31;
+  --snake-tray-b: #06201b;
+  --snake-tile-0: #e8f6e1;
+  --snake-tile-1: #cdecc9;
+  --snake-tile-2: #fbf3cf;
+  --snake-tile-3: #cfe9f0;
 }
 
 /*
@@ -316,6 +330,16 @@
   --uno-card-back-b: #151311;
   --uno-felt-a: #1c5346;
   --uno-felt-b: #0b2420;
+
+  /* Snakes & Ladders table under the porcelain light theme */
+  --snake-frame-a: #2aae76;
+  --snake-frame-b: #0c5540;
+  --snake-frame-deep: #07382c;
+  --snake-paper: #fcfaf1;
+  --snake-tile-0: #eef9e9;
+  --snake-tile-1: #d9f1d5;
+  --snake-tile-2: #fdf6d8;
+  --snake-tile-3: #d8eef4;
 }
 
 .dark {
@@ -3467,6 +3491,1152 @@
     }
   }
 
+  /* ---------------------------------------------------------------------
+   * Snakes & Ladders table (D30)
+   * ------------------------------------------------------------------
+   * Colour contract: any element with `data-snake-color` resolves
+   * `--snake-fill`, `--snake-deep` and `--snake-on` (foreground on fill),
+   * reusing the shared HAK Ludo palette so seats, tokens, avatars, chat and
+   * result cards agree everywhere.
+   */
+  [data-snake-color="red"] {
+    --snake-fill: var(--ludo-red);
+    --snake-deep: var(--ludo-red-deep);
+    --snake-on: #ffffff;
+  }
+  [data-snake-color="green"] {
+    --snake-fill: var(--ludo-green);
+    --snake-deep: var(--ludo-green-deep);
+    --snake-on: #ffffff;
+  }
+  [data-snake-color="yellow"] {
+    --snake-fill: var(--ludo-yellow);
+    --snake-deep: var(--ludo-yellow-deep);
+    --snake-on: #2a1c00;
+  }
+  [data-snake-color="blue"] {
+    --snake-fill: var(--ludo-blue);
+    --snake-deep: var(--ludo-blue-deep);
+    --snake-on: #ffffff;
+  }
+
+  .snake-board-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    isolation: isolate;
+    border-radius: 1.9rem;
+    padding: clamp(0.375rem, 1.2vw, 0.8rem);
+    background:
+      repeating-linear-gradient(
+        120deg,
+        rgb(255 255 255 / 0.06) 0 0.65rem,
+        transparent 0.65rem 1.3rem
+      ),
+      radial-gradient(
+        circle at 10% 8%,
+        color-mix(in srgb, var(--snake-frame-a) 55%, white),
+        transparent 36%
+      ),
+      radial-gradient(
+        circle at 92% 92%,
+        color-mix(in srgb, var(--ludo-yellow) 16%, transparent),
+        transparent 34%
+      ),
+      radial-gradient(
+        120% 90% at 50% -12%,
+        rgb(255 255 255 / 0.2),
+        transparent 55%
+      ),
+      linear-gradient(155deg, var(--snake-frame-a) 0%, var(--snake-frame-b) 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.38),
+      inset 0 0 0 1px rgb(255 255 255 / 0.16),
+      0 0 0 1px color-mix(in srgb, var(--snake-frame-deep) 80%, black),
+      0 30px 60px -28px color-mix(in srgb, var(--snake-frame-b) 72%, black),
+      0 16px 36px -24px rgb(0 0 0 / 0.65);
+    animation: snake-frame-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .snake-board-frame::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgb(255 255 255 / 0.15) 50%,
+      transparent 62%
+    );
+    background-size: 260% 100%;
+    background-position: 140% 0;
+    opacity: 0;
+    pointer-events: none;
+    animation: snake-frame-sheen 6s ease-in-out 800ms infinite;
+  }
+  .snake-board-frame.is-finished {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.38),
+      inset 0 0 0 1px rgb(255 255 255 / 0.16),
+      0 0 0 1px color-mix(in srgb, var(--snake-frame-deep) 80%, black),
+      0 0 0 4px color-mix(in srgb, var(--ludo-yellow) 36%, transparent),
+      0 30px 60px -28px color-mix(in srgb, var(--snake-frame-b) 72%, black);
+  }
+
+  /* Top dice band: one dock for the side to move with the 3D die. */
+  .snake-dice-band {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.5rem;
+    padding: 0.1rem 0.25rem clamp(0.3rem, 0.7vw, 0.5rem);
+  }
+  .snake-dice-dock {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0.2rem 0.85rem 0.2rem 0.3rem;
+    border: 0;
+    border-radius: 1rem;
+    color: var(--snake-on);
+    font: inherit;
+    text-align: left;
+    user-select: none;
+    touch-action: manipulation;
+    background:
+      radial-gradient(
+        110% 150% at 16% 0%,
+        rgb(255 255 255 / 0.3),
+        transparent 55%
+      ),
+      linear-gradient(
+        155deg,
+        var(--snake-fill) 0%,
+        color-mix(in srgb, var(--snake-fill) 76%, var(--snake-deep)) 55%,
+        var(--snake-deep) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.42),
+      inset 0 0 0 1px rgb(255 255 255 / 0.16),
+      0 2px 0 rgb(0 0 0 / 0.22),
+      0 10px 18px -12px rgb(0 0 0 / 0.7);
+  }
+  .snake-dice-dock.is-active {
+    animation: snake-dock-pop 380ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+  }
+  .snake-dice-dock.is-can-roll {
+    animation:
+      snake-dock-pop 380ms cubic-bezier(0.22, 1.35, 0.36, 1) both,
+      snake-dock-glow 1.7s ease-in-out 380ms infinite;
+  }
+  .snake-dice-dock.is-roll-button {
+    cursor: pointer;
+  }
+  .snake-dice-dock.is-roll-button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .snake-dice-dock.is-roll-button:active:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .snake-dice-dock.is-roll-button:disabled {
+    cursor: default;
+  }
+  .snake-dice-dock.is-busy {
+    animation: none;
+  }
+  .snake-dice-dock.is-finished {
+    filter: saturate(0.85);
+  }
+  .snake-dice-in-band {
+    --dice-size: clamp(2.7rem, 4.2vw, 3.05rem) !important;
+    width: var(--dice-size) !important;
+    height: var(--dice-size) !important;
+  }
+  .snake-dice-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.02rem;
+    min-width: 0;
+    line-height: 1.12;
+  }
+  .snake-dice-name {
+    display: flex;
+    align-items: center;
+    gap: 0.28rem;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .snake-dice-tag {
+    flex-shrink: 0;
+    padding: 0.05rem 0.3rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--snake-on) 16%, transparent);
+    font-size: 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .snake-dice-prompt {
+    color: color-mix(in srgb, var(--snake-on) 86%, transparent);
+    font-size: clamp(0.56rem, 1.35vw, 0.68rem);
+    font-weight: 600;
+    line-height: 1.18;
+    overflow-wrap: anywhere;
+  }
+  .snake-dice-prompt.is-cta {
+    color: var(--snake-on);
+    animation: snake-dice-cta 1.5s ease-in-out infinite;
+  }
+
+  /* Board: 10 x 10 serpentine grid plus the 80-unit Start tray. */
+  .snake-board {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    aspect-ratio: 1000 / 1080;
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 1.1rem;
+    background: var(--snake-paper);
+    color: var(--snake-ink);
+    user-select: none;
+    isolation: isolate;
+    box-shadow:
+      0 0 0 2px rgb(255 255 255 / 0.72),
+      0 0 0 4px color-mix(in srgb, var(--snake-frame-deep) 68%, transparent),
+      0 1px 0 rgb(255 255 255 / 0.5) inset,
+      0 12px 28px -16px rgb(0 0 0 / 0.6);
+  }
+  .snake-tile {
+    position: absolute;
+    display: block;
+    box-sizing: border-box;
+    box-shadow:
+      inset 0 0 0 0.5px var(--snake-line),
+      inset 0 1px 0 rgb(255 255 255 / 0.45);
+  }
+  .snake-tile[data-tone="0"] {
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--snake-tile-0) 88%, white),
+      var(--snake-tile-0)
+    );
+  }
+  .snake-tile[data-tone="1"] {
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--snake-tile-1) 88%, white),
+      var(--snake-tile-1)
+    );
+  }
+  .snake-tile[data-tone="2"] {
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--snake-tile-2) 88%, white),
+      var(--snake-tile-2)
+    );
+  }
+  .snake-tile[data-tone="3"] {
+    background: linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--snake-tile-3) 88%, white),
+      var(--snake-tile-3)
+    );
+  }
+  .snake-tile.is-start {
+    box-shadow:
+      inset 0 0 0 0.4cqw color-mix(in srgb, var(--ludo-green) 62%, white),
+      inset 0 0 0 0.5px var(--snake-line);
+  }
+  .snake-tile.is-finish {
+    background:
+      radial-gradient(
+        circle at 62% 34%,
+        color-mix(in srgb, var(--ludo-yellow) 55%, white),
+        transparent 68%
+      ),
+      linear-gradient(
+        150deg,
+        color-mix(in srgb, var(--ludo-yellow) 38%, white),
+        color-mix(in srgb, var(--ludo-yellow) 58%, var(--snake-paper))
+      );
+    box-shadow:
+      inset 0 0 0 0.45cqw color-mix(in srgb, var(--ludo-yellow-deep) 55%, transparent),
+      inset 0 0 0 0.5px rgb(120 80 0 / 0.25);
+  }
+  .snake-tile-number {
+    position: absolute;
+    top: 0.65cqw;
+    left: 0.85cqw;
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 1.95cqw;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: color-mix(in srgb, var(--snake-ink) 66%, transparent);
+    pointer-events: none;
+  }
+  .snake-tile.is-finish .snake-tile-number {
+    color: color-mix(in srgb, var(--ludo-yellow-deep) 82%, #4a2e00);
+  }
+  .snake-tile-crown {
+    position: absolute;
+    right: 0.8cqw;
+    bottom: 0.7cqw;
+    width: 3.1cqw;
+    height: 3.1cqw;
+    color: var(--ludo-yellow-deep);
+    filter: drop-shadow(0 0.2cqw 0.3cqw rgb(100 60 0 / 0.3));
+  }
+  .snake-tile-start-flag {
+    position: absolute;
+    right: 0.8cqw;
+    bottom: 0.7cqw;
+    width: 2.9cqw;
+    height: 2.9cqw;
+    color: color-mix(in srgb, var(--ludo-green-deep) 80%, var(--snake-ink));
+    opacity: 0.85;
+  }
+
+  /* Start tray under the board. */
+  .snake-tray {
+    position: absolute;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.2cqw;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0 3.2cqw;
+    background:
+      radial-gradient(
+        90% 140% at 14% 0%,
+        rgb(255 255 255 / 0.1),
+        transparent 55%
+      ),
+      linear-gradient(180deg, var(--snake-tray-a), var(--snake-tray-b));
+    border-top: 0.35cqw solid color-mix(in srgb, var(--snake-frame-a) 45%, white);
+    box-shadow:
+      inset 0 0.4cqw 1cqw rgb(0 0 0 / 0.28),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+    color: rgb(255 255 255 / 0.9);
+    pointer-events: none;
+  }
+  .snake-tray-label {
+    font-size: 2.2cqw;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #ffffff;
+    text-shadow: 0 0.2cqw 0.5cqw rgb(0 0 0 / 0.4);
+  }
+  .snake-tray-hint {
+    max-width: 58%;
+    overflow: hidden;
+    font-size: 1.45cqw;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1.3;
+    color: rgb(255 255 255 / 0.62);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @container (max-width: 420px) {
+    .snake-tray-hint {
+      display: none;
+    }
+  }
+
+  /* Portals: SVG overlay drawn from the shared geometry. */
+  .snake-portals {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .snake-portal {
+    transition: filter 220ms ease, opacity 220ms ease;
+  }
+  .snake-ladder-rail-outline {
+    fill: none;
+    stroke: rgb(24 18 6 / 0.32);
+    stroke-width: 10;
+    stroke-linecap: round;
+  }
+  .snake-ladder-rail {
+    fill: none;
+    stroke: var(--portal-a, #f7c948);
+    stroke-width: 6.2;
+    stroke-linecap: round;
+  }
+  .snake-ladder-rung-outline {
+    fill: none;
+    stroke: rgb(24 18 6 / 0.32);
+    stroke-width: 7.6;
+    stroke-linecap: round;
+  }
+  .snake-ladder-rung {
+    fill: none;
+    stroke: var(--portal-b, #9a5206);
+    stroke-width: 4.2;
+    stroke-linecap: round;
+  }
+  .snake-snake-outline {
+    fill: none;
+    stroke: rgb(10 16 14 / 0.28);
+    stroke-width: 19;
+    stroke-linecap: round;
+  }
+  .snake-snake-body {
+    fill: none;
+    stroke: var(--portal-b, #0d6b3c);
+    stroke-width: 14.5;
+    stroke-linecap: round;
+  }
+  .snake-snake-shine {
+    fill: none;
+    stroke: var(--portal-a, #37c77c);
+    stroke-width: 4.2;
+    stroke-linecap: round;
+    stroke-dasharray: 5 17;
+    opacity: 0.85;
+  }
+  .snake-snake-tail {
+    fill: var(--portal-b, #0d6b3c);
+    stroke: rgb(10 16 14 / 0.3);
+    stroke-width: 2.2;
+  }
+  .snake-snake-head {
+    fill: var(--portal-a, #37c77c);
+    stroke: rgb(10 16 14 / 0.32);
+    stroke-width: 2.6;
+  }
+  .snake-snake-eye {
+    fill: #ffffff;
+    stroke: rgb(10 16 14 / 0.35);
+    stroke-width: 1;
+  }
+  .snake-snake-pupil {
+    fill: #10161a;
+  }
+  .snake-portal.is-active {
+    filter:
+      drop-shadow(0 0 5px var(--portal-a, #fff))
+      drop-shadow(0 0 13px var(--portal-a, #fff));
+    animation: snake-portal-pulse 620ms ease-in-out infinite;
+  }
+
+  /* Tokens: glossy beads that hop between squares and glide along portals. */
+  .snake-token {
+    position: absolute;
+    z-index: 6;
+    display: block;
+    aspect-ratio: 1 / 1;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background:
+      radial-gradient(
+        circle at 32% 26%,
+        rgb(255 255 255 / 0.92) 0%,
+        rgb(255 255 255 / 0.3) 22%,
+        transparent 42%
+      ),
+      radial-gradient(
+        circle at 50% 58%,
+        color-mix(in srgb, var(--snake-fill) 76%, white) 0%,
+        var(--snake-fill) 48%,
+        var(--snake-deep) 100%
+      );
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--snake-deep) 82%, black),
+      0 0 0 0.42cqw color-mix(in srgb, var(--snake-fill) 24%, transparent),
+      0 0.6cqw 1.1cqw rgb(0 0 0 / 0.45),
+      inset 0 -0.35cqw 0.7cqw rgb(0 0 0 / 0.3),
+      inset 0 0.3cqw 0.35cqw rgb(255 255 255 / 0.45);
+    transition:
+      left 115ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 115ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 200ms ease,
+      box-shadow 180ms ease,
+      filter 180ms ease;
+    will-change: left, top;
+    pointer-events: none;
+  }
+  .snake-token::after {
+    content: "";
+    position: absolute;
+    inset: 24%;
+    border-radius: 999px;
+    border: 1px solid rgb(255 255 255 / 0.55);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.16);
+  }
+  .snake-token.is-moving {
+    z-index: 8;
+    filter: brightness(1.08) saturate(1.06);
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--snake-deep) 82%, black),
+      0 0 0 0.5cqw color-mix(in srgb, var(--snake-fill) 52%, white),
+      0 0 0 0.95cqw color-mix(in srgb, var(--snake-fill) 32%, transparent),
+      0 0.7cqw 1.3cqw rgb(0 0 0 / 0.42),
+      inset 0 -0.35cqw 0.7cqw rgb(0 0 0 / 0.3),
+      inset 0 0.3cqw 0.35cqw rgb(255 255 255 / 0.5);
+  }
+  .snake-token.is-portal-gliding {
+    z-index: 9;
+    transition:
+      width 200ms ease,
+      box-shadow 180ms ease,
+      filter 180ms ease;
+    filter: brightness(1.14) saturate(1.1)
+      drop-shadow(0 0 0.9cqw color-mix(in srgb, var(--snake-fill) 70%, white));
+  }
+  .snake-token.is-tray {
+    box-shadow:
+      0 0 0 1.5px color-mix(in srgb, var(--snake-deep) 82%, black),
+      0 0 0 0.42cqw color-mix(in srgb, var(--snake-fill) 28%, transparent),
+      0 0.5cqw 0.9cqw rgb(0 0 0 / 0.5),
+      inset 0 -0.35cqw 0.7cqw rgb(0 0 0 / 0.3),
+      inset 0 0.3cqw 0.35cqw rgb(255 255 255 / 0.45);
+  }
+  .snake-token.is-winner {
+    z-index: 9;
+    animation: snake-token-winner 1.25s ease-in-out infinite;
+  }
+
+  /* One-shot effects anchored on the token. */
+  .snake-fx {
+    position: absolute;
+    z-index: 10;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+  .snake-fx-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 9cqw;
+    height: 9cqw;
+    margin-left: -4.5cqw;
+    margin-top: -4.5cqw;
+    border-radius: 999px;
+    border: 0.42cqw solid var(--snake-fill);
+    box-shadow: 0 0 0.8cqw color-mix(in srgb, var(--snake-fill) 45%, transparent);
+    opacity: 0;
+    animation: snake-fx-ring-move 480ms ease-out both;
+  }
+  .snake-fx.is-move .snake-fx-ring {
+    animation: snake-fx-ring-move 480ms ease-out both;
+  }
+  .snake-fx.is-ladder .snake-fx-ring {
+    border-color: #ffd65a;
+    box-shadow: 0 0 1cqw rgb(255 214 90 / 0.55);
+    animation: snake-fx-ring-ladder 720ms ease-out both;
+  }
+  .snake-fx.is-snake .snake-fx-ring {
+    border-color: #ff6b6b;
+    box-shadow: 0 0 1cqw rgb(255 107 107 / 0.55);
+    animation: snake-fx-ring-snake 720ms ease-out both;
+  }
+  .snake-fx.is-skipped .snake-fx-ring {
+    border-color: #f5b942;
+    border-style: dashed;
+    box-shadow: 0 0 0.8cqw rgb(245 185 66 / 0.4);
+    animation: snake-fx-ring-move 600ms ease-out both;
+  }
+  .snake-fx.is-forfeit .snake-fx-ring {
+    border-color: #ff7b7b;
+    border-style: dashed;
+    box-shadow: 0 0 0.9cqw rgb(255 123 123 / 0.45);
+    animation: snake-fx-ring-snake 640ms ease-out both;
+  }
+  .snake-fx.is-win .snake-fx-ring {
+    width: 13cqw;
+    height: 13cqw;
+    margin-left: -6.5cqw;
+    margin-top: -6.5cqw;
+    border-color: #ffe37a;
+    box-shadow:
+      0 0 1.2cqw rgb(255 227 122 / 0.65),
+      inset 0 0 1.2cqw rgb(255 227 122 / 0.35);
+    animation: snake-fx-ring-win 820ms ease-out both;
+  }
+  .snake-fx-arrow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font-size: 4.6cqw;
+    font-weight: 900;
+    line-height: 1;
+    opacity: 0;
+    text-shadow: 0 0.3cqw 0.8cqw rgb(0 0 0 / 0.45);
+    animation: snake-fx-arrow-up 680ms ease-out both;
+  }
+  .snake-fx-arrow.is-up {
+    color: #ffe37a;
+    animation-name: snake-fx-arrow-up;
+  }
+  .snake-fx-arrow.is-down {
+    color: #ff8c8c;
+    animation-name: snake-fx-arrow-down;
+  }
+  .snake-fx-badge {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 0.22em 0.72em;
+    border-radius: 999px;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--snake-fill) 86%, white),
+      color-mix(in srgb, var(--snake-deep) 90%, black)
+    );
+    color: var(--snake-on);
+    font-size: 1.55cqw;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.35),
+      0 0.4cqw 1cqw rgb(0 0 0 / 0.4);
+    opacity: 0;
+    animation: snake-fx-badge 780ms cubic-bezier(0.22, 1.3, 0.36, 1) both;
+  }
+  .snake-fx-sparks {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+  }
+  .snake-fx-spark {
+    position: absolute;
+    left: -0.4cqw;
+    top: -0.4cqw;
+    width: 0.8cqw;
+    height: 0.8cqw;
+    border-radius: 999px;
+    background: #ffe37a;
+    box-shadow: 0 0 1.2cqw #ffd34d;
+    opacity: 0;
+    animation: snake-fx-spark 760ms ease-out var(--spark-delay, 0ms) both;
+  }
+
+  /* 3D cube die. */
+  .snake-dice {
+    --dice-size: 3.35rem;
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--dice-size);
+    height: var(--dice-size);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    perspective: calc(var(--dice-size) * 5);
+  }
+  .snake-dice-sm {
+    --dice-size: 2.25rem;
+  }
+  .snake-dice-lg {
+    --dice-size: 4rem;
+  }
+  .snake-dice-interactive {
+    cursor: pointer;
+  }
+  .snake-dice-interactive:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
+    border-radius: 26%;
+  }
+  .snake-dice-toss {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+  }
+  .snake-dice-toss.toss-a {
+    animation: snake-dice-toss-a 900ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  }
+  .snake-dice-toss.toss-b {
+    animation: snake-dice-toss-b 900ms cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  }
+  .snake-dice-cube {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transform-style: preserve-3d;
+    transition: transform 900ms cubic-bezier(0.2, 0.85, 0.25, 1.08);
+  }
+  .snake-dice-face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 9%;
+    box-sizing: border-box;
+    padding: 13%;
+    border-radius: 22%;
+    background:
+      radial-gradient(
+        125% 125% at 30% 14%,
+        #fffdf6 0%,
+        #f7efd9 38%,
+        #dccaa0 100%
+      );
+    box-shadow:
+      0 0 0 1.5px #6b5a36,
+      inset 0 1.5px 0 rgb(255 255 255 / 0.9),
+      inset 0 -4px 7px rgb(92 72 32 / 0.28),
+      inset 0 0 0 3px color-mix(in srgb, var(--snake-fill, var(--primary)) 24%, transparent);
+    backface-visibility: hidden;
+  }
+  .snake-dice-face-1 {
+    transform: translateZ(calc(var(--dice-size) / 2));
+  }
+  .snake-dice-face-6 {
+    transform: rotateY(180deg) translateZ(calc(var(--dice-size) / 2));
+  }
+  .snake-dice-face-3 {
+    transform: rotateY(90deg) translateZ(calc(var(--dice-size) / 2));
+  }
+  .snake-dice-face-4 {
+    transform: rotateY(-90deg) translateZ(calc(var(--dice-size) / 2));
+  }
+  .snake-dice-face-5 {
+    transform: rotateX(90deg) translateZ(calc(var(--dice-size) / 2));
+  }
+  .snake-dice-face-2 {
+    transform: rotateX(-90deg) translateZ(calc(var(--dice-size) / 2));
+  }
+  .snake-dice-pip {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 36% 30%,
+      #4a3a20 0%,
+      #1b1309 42%,
+      #040302 100%
+    );
+    box-shadow:
+      inset 0 2px 2px rgb(0 0 0 / 0.65),
+      0 1px 0 rgb(255 255 255 / 0.5);
+  }
+  .snake-dice-pip.is-off {
+    visibility: hidden;
+  }
+  .snake-dice-toss.is-blank .snake-dice-pip {
+    opacity: 0.22;
+  }
+  .snake-dice-toss.is-blank .snake-dice-cube {
+    transition: none;
+  }
+  .snake-dice-dock.is-can-roll .snake-dice {
+    animation: snake-dice-idle 1.8s ease-in-out infinite;
+  }
+
+  /* Seats, avatars and result card. */
+  .snake-seat {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    border-radius: 0.9rem;
+    border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    padding: 0.5rem 0.65rem;
+    transition:
+      border-color 200ms ease,
+      background-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+  .snake-seat.is-active {
+    border-color: color-mix(in srgb, var(--snake-fill) 62%, var(--border));
+    background: color-mix(in srgb, var(--snake-fill) 10%, var(--surface));
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--snake-fill) 32%, transparent),
+      0 12px 26px -20px color-mix(in srgb, var(--snake-fill) 85%, transparent);
+  }
+  .snake-seat-bar {
+    display: inline-block;
+    width: 4.4rem;
+    max-width: 100%;
+    height: 0.28rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--snake-ink) 10%, var(--surface));
+  }
+  .snake-seat-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--snake-deep), var(--snake-fill));
+    transition: width 240ms ease;
+  }
+  .snake-avatar {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 999px;
+    color: var(--snake-on);
+    background: radial-gradient(
+      circle at 30% 24%,
+      color-mix(in srgb, var(--snake-fill) 68%, white),
+      var(--snake-fill) 54%,
+      var(--snake-deep)
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.45),
+      0 3px 8px rgb(0 0 0 / 0.38);
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .snake-avatar-sm {
+    width: 1.55rem;
+    height: 1.55rem;
+    font-size: 0.68rem;
+  }
+  .snake-setup-seat {
+    transition:
+      border-color 200ms ease,
+      background-color 200ms ease;
+  }
+  .snake-result-trophy {
+    animation: snake-trophy-pop 640ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  }
+  .snake-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .snake-confetti-piece {
+    position: absolute;
+    top: -0.9rem;
+    width: 0.34rem;
+    height: 0.62rem;
+    border-radius: 0.14rem;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--snake-fill) 72%, white),
+      var(--snake-fill)
+    );
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.14);
+    opacity: 0;
+    animation: snake-confetti-fall 1400ms cubic-bezier(0.25, 0.6, 0.45, 1)
+      var(--confetti-delay, 0ms) 2 both;
+  }
+
+  @keyframes snake-frame-in {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.992);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes snake-frame-sheen {
+    0% {
+      background-position: 140% 0;
+      opacity: 0;
+    }
+    10% {
+      opacity: 0.85;
+    }
+    45% {
+      background-position: -40% 0;
+      opacity: 0;
+    }
+    100% {
+      background-position: -40% 0;
+      opacity: 0;
+    }
+  }
+  @keyframes snake-dock-pop {
+    0% {
+      transform: scale(0.88) translateY(-4px);
+    }
+    60% {
+      transform: scale(1.045) translateY(0);
+    }
+    100% {
+      transform: scale(1) translateY(0);
+    }
+  }
+  @keyframes snake-dock-glow {
+    0%,
+    100% {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.42),
+        inset 0 0 0 1px rgb(255 255 255 / 0.16),
+        0 2px 0 rgb(0 0 0 / 0.22),
+        0 0 0 0 color-mix(in srgb, var(--snake-fill) 0%, transparent),
+        0 8px 18px -10px rgb(0 0 0 / 0.65);
+    }
+    50% {
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.42),
+        inset 0 0 0 1px rgb(255 255 255 / 0.16),
+        0 2px 0 rgb(0 0 0 / 0.22),
+        0 0 0 0.34rem color-mix(in srgb, var(--snake-fill) 34%, transparent),
+        0 8px 26px -8px color-mix(in srgb, var(--snake-fill) 72%, transparent);
+    }
+  }
+  @keyframes snake-dice-cta {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.68;
+    }
+  }
+  @keyframes snake-portal-pulse {
+    0%,
+    100% {
+      opacity: 0.86;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes snake-token-winner {
+    0%,
+    100% {
+      transform: translate(-50%, -50%) scale(1);
+    }
+    50% {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+  }
+  @keyframes snake-fx-ring-move {
+    0% {
+      opacity: 0.9;
+      transform: scale(0.35);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.35);
+    }
+  }
+  @keyframes snake-fx-ring-ladder {
+    0% {
+      opacity: 0;
+      transform: scale(0.3) translateY(6%);
+    }
+    28% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.55) translateY(-12%);
+    }
+  }
+  @keyframes snake-fx-ring-snake {
+    0% {
+      opacity: 0.95;
+      transform: scale(1.2);
+    }
+    40% {
+      opacity: 0.8;
+      transform: scale(0.8);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.4);
+    }
+  }
+  @keyframes snake-fx-ring-win {
+    0% {
+      opacity: 1;
+      transform: scale(0.3);
+    }
+    60% {
+      opacity: 0.9;
+      transform: scale(1.15);
+    }
+    100% {
+      opacity: 0;
+      transform: scale(1.85);
+    }
+  }
+  @keyframes snake-fx-arrow-up {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -20%) scale(0.6);
+    }
+    30% {
+      opacity: 1;
+      transform: translate(-50%, -70%) scale(1.1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -190%) scale(1);
+    }
+  }
+  @keyframes snake-fx-arrow-down {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -70%) scale(0.6);
+    }
+    30% {
+      opacity: 1;
+      transform: translate(-50%, -30%) scale(1.1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, 70%) scale(1);
+    }
+  }
+  @keyframes snake-fx-badge {
+    0% {
+      opacity: 0;
+      transform: translate(-50%, -20%) scale(0.7);
+    }
+    25% {
+      opacity: 1;
+      transform: translate(-50%, -115%) scale(1.06);
+    }
+    70% {
+      opacity: 1;
+      transform: translate(-50%, -125%) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translate(-50%, -160%) scale(0.96);
+    }
+  }
+  @keyframes snake-fx-spark {
+    0% {
+      opacity: 0;
+      transform: rotate(var(--spark-angle, 0deg)) translateY(-1cqw) scale(0.4);
+    }
+    25% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: rotate(var(--spark-angle, 0deg)) translateY(-11cqw) scale(1.15);
+    }
+  }
+  @keyframes snake-dice-idle {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg) scale(1);
+    }
+    25% {
+      transform: translateY(-2px) rotate(-5deg) scale(1.03);
+    }
+    55% {
+      transform: translateY(0) rotate(4deg) scale(1);
+    }
+    78% {
+      transform: translateY(-1px) rotate(-2deg) scale(1.02);
+    }
+  }
+  @keyframes snake-dice-toss-a {
+    0% {
+      transform: translateY(0) scale(1) rotate(0deg);
+    }
+    20% {
+      transform: translateY(-1.4rem) scale(1.12) rotate(-18deg);
+    }
+    45% {
+      transform: translateY(0.15rem) scale(0.96) rotate(10deg);
+    }
+    65% {
+      transform: translateY(-0.65rem) scale(1.05) rotate(-6deg);
+    }
+    82% {
+      transform: translateY(0) scale(0.98) rotate(2deg);
+    }
+    100% {
+      transform: translateY(0) scale(1) rotate(0deg);
+    }
+  }
+  @keyframes snake-dice-toss-b {
+    0% {
+      transform: translateY(0) scale(1) rotate(0deg);
+    }
+    20% {
+      transform: translateX(0.35rem) translateY(-1.3rem) scale(1.1) rotate(16deg);
+    }
+    45% {
+      transform: translateY(0.15rem) scale(0.96) rotate(-10deg);
+    }
+    65% {
+      transform: translateY(-0.6rem) scale(1.05) rotate(6deg);
+    }
+    82% {
+      transform: translateY(0) scale(0.98) rotate(-2deg);
+    }
+    100% {
+      transform: translateY(0) scale(1) rotate(0deg);
+    }
+  }
+  @keyframes snake-trophy-pop {
+    0% {
+      transform: scale(0.55) rotate(-14deg);
+    }
+    55% {
+      transform: scale(1.16) rotate(5deg);
+    }
+    100% {
+      transform: scale(1) rotate(0deg);
+    }
+  }
+  @keyframes snake-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, -0.9rem, 0) rotate(0deg);
+    }
+    15% {
+      opacity: 1;
+    }
+    85% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--confetti-drift, 0px), 5.2rem, 0)
+        rotate(var(--confetti-spin, 180deg));
+    }
+  }
+
   /* Splash screen ambient wash: chess emerald + the Ludo corners + Checkers + UNO. */
   .splash-wash {
     background-image:
@@ -3549,6 +4719,29 @@
     .ludo-result-trophy,
     .ludo-confetti-piece,
     .ludo-skin-option {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .snake-board-frame,
+    .snake-board-frame::before,
+    .snake-token,
+    .snake-token.is-portal-gliding,
+    .snake-portal.is-active,
+    .snake-fx-ring,
+    .snake-fx-arrow,
+    .snake-fx-badge,
+    .snake-fx-spark,
+    .snake-dice,
+    .snake-dice-toss,
+    .snake-dice-cube,
+    .snake-dice-dock,
+    .snake-dice-dock.is-active,
+    .snake-dice-dock.is-can-roll,
+    .snake-dice-dock.is-can-roll .snake-dice,
+    .snake-dice-prompt.is-cta,
+    .snake-result-trophy,
+    .snake-confetti-piece {
       animation: none !important;
       transition: none !important;
     }

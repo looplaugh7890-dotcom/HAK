@@ -28,6 +28,7 @@ import {
   CircleDot,
   Layers,
   Paintbrush,
+  Spline,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,6 +89,7 @@ const CHESS_NAV_GROUPS: NavGroup[] = [
       { href: "/ludo", label: "Ludo", icon: Dices },
       { href: "/uno", label: "UNO", icon: Layers },
       { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
+      { href: "/snake-and-ladders", label: "Snakes & Ladders", icon: Spline },
     ],
   },
 ];
@@ -113,6 +115,7 @@ const LUDO_NAV_GROUPS: NavGroup[] = [
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/uno", label: "UNO", icon: Layers },
       { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
+      { href: "/snake-and-ladders", label: "Snakes & Ladders", icon: Spline },
     ],
   },
 ];
@@ -138,6 +141,7 @@ const CHECKERS_NAV_GROUPS: NavGroup[] = [
       { href: "/ludo", label: "Ludo", icon: Dices },
       { href: "/uno", label: "UNO", icon: Layers },
       { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
+      { href: "/snake-and-ladders", label: "Snakes & Ladders", icon: Spline },
     ],
   },
 ];
@@ -163,6 +167,7 @@ const UNO_NAV_GROUPS: NavGroup[] = [
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/ludo", label: "Ludo", icon: Dices },
       { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
+      { href: "/snake-and-ladders", label: "Snakes & Ladders", icon: Spline },
     ],
   },
 ];
@@ -188,6 +193,33 @@ const DOODLE_NAV_GROUPS: NavGroup[] = [
       { href: "/checkers", label: "Checkers", icon: CircleDot },
       { href: "/ludo", label: "Ludo", icon: Dices },
       { href: "/uno", label: "UNO", icon: Layers },
+      { href: "/snake-and-ladders", label: "Snakes & Ladders", icon: Spline },
+    ],
+  },
+];
+
+/** Snakes & Ladders gets its own shell (D30); "All games" returns to the picker. */
+const SNAKE_NAV_GROUPS: NavGroup[] = [
+  {
+    items: [{ href: "/snake-and-ladders", label: "Snakes & Ladders", icon: Spline }],
+  },
+  {
+    label: "Play",
+    items: [
+      { href: "/snake-and-ladders/play", label: "Local table", icon: Gamepad2 },
+      { href: "/snake-and-ladders/multiplayer", label: "Multiplayer", icon: Users },
+      { href: "/snake-and-ladders/rules", label: "Rules", icon: BookOpen },
+    ],
+  },
+  {
+    label: "Switch game",
+    items: [
+      { href: "/", label: "All games", icon: LayoutGrid },
+      { href: "/dashboard", label: "Chess", icon: Swords },
+      { href: "/checkers", label: "Checkers", icon: CircleDot },
+      { href: "/ludo", label: "Ludo", icon: Dices },
+      { href: "/uno", label: "UNO", icon: Layers },
+      { href: "/games/doodlerush", label: "DoodleRush", icon: Paintbrush },
     ],
   },
 ];
@@ -208,7 +240,8 @@ function isActive(pathname: string, href: string): boolean {
     href === "/ludo" ||
     href === "/checkers" ||
     href === "/uno" ||
-    href === "/dashboard"
+    href === "/dashboard" ||
+    href === "/snake-and-ladders"
   ) {
     return pathname === href;
   }
@@ -231,6 +264,13 @@ function isDoodlePath(pathname: string): boolean {
   return (
     pathname === "/games/doodlerush" ||
     pathname.startsWith("/games/doodlerush/")
+  );
+}
+
+function isSnakePath(pathname: string): boolean {
+  return (
+    pathname === "/snake-and-ladders" ||
+    pathname.startsWith("/snake-and-ladders/")
   );
 }
 
@@ -265,6 +305,13 @@ function pageLabel(pathname: string): string {
     if (/^\/games\/doodlerush\/room\/[^/]+/.test(pathname)) return "Game room";
     if (/^\/games\/doodlerush\/rules/.test(pathname)) return "Rules";
     return "DoodleRush";
+  }
+  if (isSnakePath(pathname)) {
+    if (/^\/snake-and-ladders\/room\/[^/]+/.test(pathname)) return "Game room";
+    if (/^\/snake-and-ladders\/play/.test(pathname)) return "Local table";
+    if (/^\/snake-and-ladders\/multiplayer/.test(pathname)) return "Multiplayer";
+    if (/^\/snake-and-ladders\/rules/.test(pathname)) return "Rules";
+    return "Snakes & Ladders";
   }
   if (/^\/multiplayer\/[^/]+/.test(pathname)) return "Game room";
   if (/^\/multiplayer\/join/.test(pathname)) return "Join game";
@@ -500,30 +547,37 @@ function AppChrome({
   const checkers = isCheckersPath(pathname);
   const uno = isUnoPath(pathname);
   const doodle = isDoodlePath(pathname);
-  const gameShell = ludo || checkers || uno || doodle;
-  const navGroups = ludo
-    ? LUDO_NAV_GROUPS
-    : checkers
-      ? CHECKERS_NAV_GROUPS
-      : uno
-        ? UNO_NAV_GROUPS
-        : doodle
-          ? DOODLE_NAV_GROUPS
-          : CHESS_NAV_GROUPS;
-  const gameHref = ludo
-    ? "/ludo"
-    : checkers
-      ? "/checkers"
-      : uno
-        ? "/uno"
-        : "/games/doodlerush";
-  const gameName = ludo
-    ? "Ludo"
-    : checkers
-      ? "Checkers"
-      : uno
-        ? "UNO"
-        : "DoodleRush";
+  const snake = isSnakePath(pathname);
+  const gameShell = ludo || checkers || uno || doodle || snake;
+  const navGroups = snake
+    ? SNAKE_NAV_GROUPS
+    : ludo
+      ? LUDO_NAV_GROUPS
+      : checkers
+        ? CHECKERS_NAV_GROUPS
+        : uno
+          ? UNO_NAV_GROUPS
+          : doodle
+            ? DOODLE_NAV_GROUPS
+            : CHESS_NAV_GROUPS;
+  const gameHref = snake
+    ? "/snake-and-ladders"
+    : ludo
+      ? "/ludo"
+      : checkers
+        ? "/checkers"
+        : uno
+          ? "/uno"
+          : "/games/doodlerush";
+  const gameName = snake
+    ? "Snakes & Ladders"
+    : ludo
+      ? "Ludo"
+      : checkers
+        ? "Checkers"
+        : uno
+          ? "UNO"
+          : "DoodleRush";
   const footerItems = gameShell ? [] : CHESS_NAV_FOOTER;
   const brandHref = "/";
   const label = pageLabel(pathname);

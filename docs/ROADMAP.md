@@ -385,6 +385,44 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
       **todo** (fill floods the whole canvas; no voice/spectators by design
       so far)
 
+## Snakes & Ladders — **done** (D30)
+
+- [x] Pure Snakes & Ladders library (`src/lib/snake/`): classic 10x10
+      serpentine board 1-100 with Start tray, exact roll to finish, classic
+      ladder/snake portal set, six grants another roll, three-six forfeit,
+      one-time portal resolution, action history ring and descriptions;
+      `tests/snake.test.ts` (23 tests)
+- [x] Local table `/snake-and-ladders/play`: 2-4 seats, human/bot toggles,
+      honest bot pace (`quick|normal|relaxed`), single dice band with 3D die,
+      turn/action ticker, result card, local stats under
+      `chessverse_snake_stats`
+- [x] Animated board and dice: 4-tone pastel board, SVG ladders and snakes,
+      `useSnakeAnimator` hop-by-hop token walk + rAF portal glide along the
+      exact curve, one-shot move/ladder/snake/skipped/forfeit/win effects,
+      CSS 3D die with 900 ms tumble and alternating toss bounce, state-derived
+      sound cues (`useSnakeSounds`), reduced-motion support
+- [x] Live rooms `/snake-and-ladders/multiplayer` +
+      `/snake-and-ladders/room/[code]`: `/snake` Socket.IO namespace
+      (`server/snake.ts`), in-memory rooms and TTL sweep, seat tokens,
+      spectators, host add/remove bots, start/rematch, server-authoritative
+      rolls, bot/away auto-roll driver, 50-message chat and WebRTC voice relay;
+      `tests/snake-socket.test.ts` (11 tests), `tests/snake-sounds.test.ts`
+      (7 tests)
+- [x] Overview `/snake-and-ladders` and rules `/snake-and-ladders/rules`;
+      sixth card in the `/` game picker with a real board preview and
+      last-room link; `AppShell` nav/breadcrumb/labels and switch links
+- [x] Docs (D30, README, roadmap); verified with `npx tsc --noEmit`,
+      `npm run lint`, `npm test` (410/410, 101 suites), `npm run build` and
+      headless browser checks (sixth splash card, overview record, rules,
+      local setup and a full local game to the winner card, live room create,
+      bot, roll/replay, chat, spectator view, voice error, finish, rematch,
+      refresh reclaim) with no console errors
+- [ ] Manual two-person Snakes & Ladders voice check with real microphones
+      on LAN and strict NAT — **todo** (unsupported/blocked-microphone paths
+      verified headless)
+- [ ] Snakes & Ladders room/chat persistence or multi-replica support —
+      **todo** (intentionally in-memory for now)
+
 ---
 
 ## Known honest gaps
@@ -431,6 +469,10 @@ explicit `PhaseNotice` naming the phase instead of a fake UI.
 - UNO local stats are per-browser `localStorage`; live rooms, chat and voice
   signalling live only in the single socket process's memory and are lost on
   restart. Live voice still needs a manual two-person microphone check.
+- Snakes & Ladders local stats are per-browser `localStorage`; live rooms,
+  chat and voice signalling live only in the single socket process's memory
+  and are lost on restart. Live voice still needs a manual two-person
+  microphone check, and bots are pure dice rollers with pace settings only.
 - Accuracy is an estimate derived from centipawn loss with a documented
   formula, not a published metric.
 - Bulk PGN export and auto-saving played games are not implemented.

@@ -12,11 +12,13 @@ import {
   MessageCircle,
   Paintbrush,
   Sparkles,
+  Spline,
   Swords,
   Trophy,
 } from "lucide-react";
 import { CheckersBoard } from "@/components/checkers/CheckersBoard";
 import { LudoBoard } from "@/components/ludo/LudoBoard";
+import { SnakeBoard } from "@/components/snake/SnakeBoard";
 import { UnoPreview } from "@/components/uno/UnoPreview";
 import { DoodlePreview } from "@/components/doodlerush/DoodlePreview";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -25,16 +27,19 @@ import { readLastCheckersRoom } from "@/lib/checkers/client";
 import { createCheckersGame } from "@/lib/checkers/engine";
 import { readLastLudoRoom } from "@/lib/ludo/client";
 import { createLudoGame } from "@/lib/ludo/engine";
+import { createSnakeGame } from "@/lib/snake/engine";
+import { readLastSnakeRoom } from "@/lib/snake/client";
 import { readLastUnoRoom } from "@/lib/uno/client";
 import type { LudoPlayer } from "@/lib/ludo/types";
+import type { SnakePlayer } from "@/lib/snake/types";
 
 /**
- * Entry splash (D22/D27/D28/D29): pick a game. Five cards — Chess keeps its
+ * Entry splash (D22/D27/D28/D29/D30): pick a game. Six cards — Chess keeps its
  * existing dashboard at `/dashboard`, Ludo opens its own shell at `/ludo`,
- * Checkers at `/checkers`, UNO at `/uno` and DoodleRush at
- * `/games/doodlerush`. Board visuals are the real renderers with a fresh or
- * preview position, so the splash and the tables agree on every line and
- * piece.
+ * Checkers at `/checkers`, UNO at `/uno`, DoodleRush at `/games/doodlerush`
+ * and Snakes & Ladders at `/snake-and-ladders`. Board visuals are the real
+ * renderers with a fresh or preview position, so the splash and the tables
+ * agree on every line and piece.
  */
 
 const subscribeNever = () => () => {};
@@ -69,6 +74,12 @@ const DOODLE_FEATURES = [
   "Private invite rooms",
 ] as const;
 
+const SNAKE_FEATURES = [
+  "2–4 players + bots",
+  "Animated dice & portals",
+  "Live rooms & voice",
+] as const;
+
 const DEMO_PLAYERS: LudoPlayer[] = [
   { color: "red", name: "Red", isBot: false },
   { color: "green", name: "Green", isBot: false },
@@ -76,11 +87,26 @@ const DEMO_PLAYERS: LudoPlayer[] = [
   { color: "blue", name: "Blue", isBot: false },
 ];
 
+const DEMO_SNAKE_PLAYERS: SnakePlayer[] = [
+  { color: "red", name: "You", isBot: false },
+  { color: "green", name: "Mamba Bot", isBot: true },
+  { color: "yellow", name: "Cobra Bot", isBot: true },
+  { color: "blue", name: "Viper Bot", isBot: true },
+];
+
 export function GamePicker() {
   const ludoDemo = useMemo(
     () => createLudoGame({ players: DEMO_PLAYERS }),
     [],
   );
+  const snakeDemo = useMemo(() => {
+    const base = createSnakeGame({ players: DEMO_SNAKE_PLAYERS });
+    return {
+      ...base,
+      positions: { red: 28, green: 47, yellow: 64, blue: 87 },
+      dice: 4,
+    };
+  }, []);
   const checkersDemo = useMemo(() => createCheckersGame(), []);
   const lastLudoRoom = useSyncExternalStore(
     subscribeNever,
@@ -100,6 +126,11 @@ export function GamePicker() {
   const lastDoodleRoom = useSyncExternalStore(
     subscribeNever,
     readLastDoodleRoom,
+    () => null,
+  );
+  const lastSnakeRoom = useSyncExternalStore(
+    subscribeNever,
+    readLastSnakeRoom,
     () => null,
   );
 
@@ -138,7 +169,7 @@ export function GamePicker() {
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.07] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
             <Sparkles className="size-3" aria-hidden="true" />
-            Five games, one home
+            Six games, one home
           </span>
           <h1 className="mt-4 text-balance text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl lg:text-[2.75rem] lg:leading-[1.08]">
             Choose your table.
@@ -146,8 +177,9 @@ export function GamePicker() {
           <p className="mx-auto mt-3 max-w-2xl text-pretty text-sm leading-relaxed text-muted-foreground sm:text-base">
             Sharpen your chess with Stockfish and mate puzzles, roll the dice
             for a full Ludo night, jump your way across a Checkers board, call
-            UNO with up to ten seats, or open a private DoodleRush room and
-            race to guess each other&apos;s drawings. Pick a game to begin.
+            UNO with up to ten seats, climb ladders and dodge snakes, or open a
+            private DoodleRush room and race to guess each other&apos;s
+            drawings. Pick a game to begin.
           </p>
         </div>
 
@@ -456,6 +488,72 @@ export function GamePicker() {
               </span>
             </div>
           </Link>
+
+          {/* Snakes & Ladders card */}
+          <Link
+            href="/snake-and-ladders"
+            className="group panel panel-hover relative flex min-h-[22rem] flex-col overflow-hidden rounded-3xl p-6 outline-none transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-primary/60 sm:p-7"
+            aria-label="Play Snakes and Ladders — open the Snakes and Ladders dashboard"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-[var(--ludo-green)]/12 blur-3xl"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-16 -left-16 size-64 rounded-full bg-[var(--ludo-yellow)]/10 blur-3xl"
+            />
+
+            <div className="relative flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="grid size-9 place-items-center rounded-xl border border-primary/25 bg-primary/[0.08] text-primary">
+                  <Spline className="size-4" aria-hidden="true" />
+                </span>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary">
+                  Snakes &amp; Ladders
+                </span>
+              </div>
+              <span className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
+                New
+              </span>
+            </div>
+
+            <div className="relative mt-4 flex flex-1 flex-col gap-5">
+              <div className="min-w-0">
+                <h2 className="text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[1.7rem]">
+                  HAK Snakes &amp; Ladders
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  The classic race to 100 with animated dice, ladder climbs and
+                  snake slides — 2–4 seats, bots, local pass and play, and
+                  private live rooms with text and voice chat.
+                </p>
+              </div>
+              <div className="pointer-events-none mx-auto w-36 shrink-0 self-center sm:w-40">
+                <SnakeBoard state={snakeDemo} decorative />
+              </div>
+            </div>
+
+            <div className="relative mt-auto pt-5">
+              <ul className="flex flex-wrap gap-1.5">
+                {SNAKE_FEATURES.map((feature) => (
+                  <li
+                    key={feature}
+                    className="rounded-full border border-border/80 bg-background/50 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                  >
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                Open Snakes &amp; Ladders
+                <ArrowRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+          </Link>
         </div>
 
         <div className="mx-auto mt-7 flex w-full max-w-5xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] text-muted-foreground">
@@ -477,7 +575,8 @@ export function GamePicker() {
         {lastLudoRoom ||
         lastCheckersRoom ||
         lastUnoRoom ||
-        lastDoodleRoom ? (
+        lastDoodleRoom ||
+        lastSnakeRoom ? (
           <div className="mx-auto mt-6 flex flex-wrap items-center justify-center gap-2.5">
             {lastLudoRoom ? (
               <Link
@@ -527,13 +626,25 @@ export function GamePicker() {
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </Link>
             ) : null}
+            {lastSnakeRoom ? (
+              <Link
+                href={`/snake-and-ladders/room/${lastSnakeRoom}`}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                Return to your last Snakes &amp; Ladders room
+                <span className="font-mono font-semibold tracking-[0.18em] text-foreground">
+                  {lastSnakeRoom}
+                </span>
+                <ArrowRight className="size-3.5" aria-hidden="true" />
+              </Link>
+            ) : null}
           </div>
         ) : null}
       </div>
 
       <footer className="relative mx-auto w-full max-w-6xl px-5 pb-6 text-center text-[11px] text-dim lg:px-8">
-        HAK — Horse and King · Chess, Ludo, Checkers, UNO and DoodleRush,
-        built for focus.
+        HAK — Horse and King · Chess, Ludo, Checkers, UNO, DoodleRush and
+        Snakes &amp; Ladders, built for focus.
       </footer>
     </main>
   );
